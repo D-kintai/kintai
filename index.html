@@ -354,20 +354,51 @@ const INSTALL = () => matchMedia('(display-mode:standalone)').matches || navigat
 const INTRO = `<div class="card"><p><b>はじめに</b></p><ol class="pt"><li>直近の給与明細を1ヶ月分登録すると、残業と通勤の単価が決まります</li><li>今月の手書き表を登録すると、見込みの給与が出ます</li><li>出勤簿と明細が届いたら登録して、ズレがないか確かめます</li></ol>
   <p class="sub" style="margin:8px 0 0">記録はこの端末のブラウザの中だけに保存され、このアプリを配った人にも見えません。ブラウザの履歴やデータを消すと記録も消えるので、「設定」で控えを取ってください。</p></div>`;
 
-/* ---------- 写真の読み取り（見ている人自身のClaudeを使う） ---------- */
-let sampler;
-async function canRead() {
-  sampler ??= (async () => { try { const s = await window.claude?.use?.('sample'); return s && (await s.limits()).images ? s : null; } catch { return null; } })();
-  return Promise.race([sampler, new Promise(ok => setTimeout(ok, 4000, null))]);
+/* ---------- 写真（この端末の中だけに保存） ---------- */
+const HELD = new Map();
+const idb = new Promise((ok, ng) => { const q = indexedDB.open('kintai-photos', 1); q.onupgradeneeded = () => q.result.createObjectStore('p'); q.onsuccess = () => ok(q.result); q.onerror = () => ng(q.error); });
+idb.catch(() => {});
+async function photoDb(mode, run) {
+  try {
+    const db = await idb;
+    return await new Promise((ok, ng) => { const t = db.transaction('p', mode), q = run(t.objectStore('p')); t.oncomplete = () => ok(q.result); t.onerror = t.onabort = () => ng(t.error); });
+  } catch { if (mode === 'readwrite') throw new Error('写真を保存できませんでした。スマホの空き容量を確かめてください。'); return undefined; }
 }
+const photoKey = (ym, kind) => `${ym}/${kind}`;
+const getPhotos = async (ym, kind) => (await photoDb('readonly', s => s.get(photoKey(ym, kind))) || []).map(b => new Blob([b], { type: 'image/jpeg' }));
+async function addPhotos(ym, kind, blobs) {
+  const add = await Promise.all(blobs.map(b => b.arrayBuffer())), old = await photoDb('readonly', s => s.get(photoKey(ym, kind))) || [];
+  await photoDb('readwrite', s => s.put([...old, ...add], photoKey(ym, kind)));
+  navigator.storage?.persist?.().catch(() => {});
+}
+const dropPhotos = (ym, kind) => photoDb('readwrite', s => s.delete(photoKey(ym, kind)));
+const photoMonths = async () => [...new Set((await photoDb('readonly', s => s.getAllKeys()) || []).map(k => k.split('/')[0]))];
+const urls = blobs => blobs.map(b => URL.createObjectURL(b));
+const hold = blobs => { const id = String(Math.random()).slice(2); HELD.set(id, blobs); return id; };
+
+/* ---------- 自動読み取り（使う人が自分のAPIキーを入れたときだけ） ---------- */
+const AIKEY = 'kintai:key', SCHEMAS = {"classify": {"type": "object", "properties": {"doc_type": {"type": "string", "enum": ["勤怠管理表", "出勤簿", "給与明細書", "賞与明細書", "その他"]}}, "required": ["doc_type"], "additionalProperties": false}, "bonus": {"type": "object", "properties": {"doc_type": {"type": "string", "enum": ["勤怠管理表", "出勤簿", "給与明細書", "賞与明細書", "その他"]}, "label_text": {"type": "string", "description": "書類に書かれた年月の表記そのまま。給与・賞与の明細書は「支給日」の年月日。なければ空文字"}, "label_year": {"type": "string", "description": "上の年を西暦4桁で。分からなければ空文字"}, "label_month": {"type": "string", "description": "上の月を数字で。分からなければ空文字"}, "bonus": {"type": "string", "description": "賞与"}, "other_pay": {"type": "string", "description": "その他"}, "gross": {"type": "string", "description": "総支給額"}, "health": {"type": "string", "description": "健康保険"}, "childcare": {"type": "string", "description": "（内）子育支援"}, "care": {"type": "string", "description": "介護保険"}, "pension": {"type": "string", "description": "厚生年金"}, "employment": {"type": "string", "description": "雇用保険"}, "social": {"type": "string", "description": "社保合計額"}, "income_tax": {"type": "string", "description": "所得税"}, "other_ded": {"type": "string", "description": "その他控除"}, "stock": {"type": "string", "description": "持株拠出金"}, "deductions": {"type": "string", "description": "総控除額"}, "net": {"type": "string", "description": "差引支給額"}, "uncertain_fields": {"type": "array", "items": {"type": "string"}, "description": "自信のない項目のキー名"}}, "required": ["doc_type", "label_text", "label_year", "label_month", "bonus", "other_pay", "gross", "health", "childcare", "care", "pension", "employment", "social", "income_tax", "other_ded", "stock", "deductions", "net", "uncertain_fields"], "additionalProperties": false}, "manual": {"type": "object", "properties": {"doc_type": {"type": "string", "enum": ["勤怠管理表", "出勤簿", "給与明細書", "賞与明細書", "その他"]}, "label_text": {"type": "string", "description": "書類に書かれた年月の表記そのまま。給与・賞与の明細書は「支給日」の年月日。なければ空文字"}, "label_year": {"type": "string", "description": "上の年を西暦4桁で。分からなければ空文字"}, "label_month": {"type": "string", "description": "上の月を数字で。分からなければ空文字"}, "rows": {"type": "array", "items": {"type": "object", "properties": {"day": {"type": "string", "description": "日にちの数字だけ。例: 5"}, "start": {"type": "string", "description": "開始時刻 H:MM"}, "end": {"type": "string", "description": "終了時刻 H:MM"}, "break": {"type": "string", "description": "休憩。書かれているとおり。空欄なら空文字"}, "mark": {"type": "string", "enum": ["", "○", "◎", "有給", "半休"]}, "n_start": {"type": "string", "description": "夜勤時間の開始 H:MM。空欄なら空文字"}, "n_end": {"type": "string", "description": "夜勤時間の終了 H:MM。空欄なら空文字"}, "n_break": {"type": "string", "description": "夜勤時間の休憩。空欄なら空文字"}, "uncertain": {"type": "boolean", "description": "この行に自信のない文字があれば true"}}, "required": ["day", "start", "end", "break", "mark", "n_start", "n_end", "n_break", "uncertain"], "additionalProperties": false}}}, "required": ["doc_type", "label_text", "label_year", "label_month", "rows"], "additionalProperties": false}, "book": {"type": "object", "properties": {"doc_type": {"type": "string", "enum": ["勤怠管理表", "出勤簿", "給与明細書", "賞与明細書", "その他"]}, "label_text": {"type": "string", "description": "書類に書かれた年月の表記そのまま。給与・賞与の明細書は「支給日」の年月日。なければ空文字"}, "label_year": {"type": "string", "description": "上の年を西暦4桁で。分からなければ空文字"}, "label_month": {"type": "string", "description": "上の月を数字で。分からなければ空文字"}, "work_days": {"type": "string", "description": "出勤日数"}, "off_work": {"type": "string", "description": "休出日数"}, "holiday_days": {"type": "string", "description": "指定休日数"}, "paid_used": {"type": "string", "description": "有給休日数"}, "paid_days": {"type": "string", "description": "有給休残日数"}, "ot": {"type": "string", "description": "早出残業時間"}, "night": {"type": "string", "description": "深夜勤務時間"}, "off_time": {"type": "string", "description": "休日勤務時間"}, "commute": {"type": "string", "description": "通勤回数"}, "days": {"type": "array", "items": {"type": "object", "properties": {"day": {"type": "string", "description": "日にちの数字だけ"}, "start": {"type": "string", "description": "出勤時刻 H:MM"}, "end": {"type": "string", "description": "退勤時刻 H:MM"}, "ot": {"type": "string", "description": "その日の残業計 H:MM"}}, "required": ["day", "start", "end", "ot"], "additionalProperties": false}}, "uncertain_fields": {"type": "array", "items": {"type": "string"}, "description": "自信のない項目のキー名"}}, "required": ["doc_type", "label_text", "label_year", "label_month", "work_days", "off_work", "holiday_days", "paid_used", "paid_days", "ot", "night", "off_time", "commute", "days", "uncertain_fields"], "additionalProperties": false}, "slip": {"type": "object", "properties": {"doc_type": {"type": "string", "enum": ["勤怠管理表", "出勤簿", "給与明細書", "賞与明細書", "その他"]}, "label_text": {"type": "string", "description": "書類に書かれた年月の表記そのまま。給与・賞与の明細書は「支給日」の年月日。なければ空文字"}, "label_year": {"type": "string", "description": "上の年を西暦4桁で。分からなければ空文字"}, "label_month": {"type": "string", "description": "上の月を数字で。分からなければ空文字"}, "base": {"type": "string", "description": "資格給"}, "large": {"type": "string", "description": "大型手当"}, "safety": {"type": "string", "description": "無事故手当"}, "ot_pay": {"type": "string", "description": "時間外手当"}, "night_pay": {"type": "string", "description": "深夜割増手当"}, "off_pay": {"type": "string", "description": "休日手当"}, "commute_pay": {"type": "string", "description": "通勤手当"}, "gross": {"type": "string", "description": "総支給額"}, "health": {"type": "string", "description": "健康保険"}, "childcare": {"type": "string", "description": "（内）子育支援"}, "care": {"type": "string", "description": "介護保険"}, "pension": {"type": "string", "description": "厚生年金保険"}, "employment": {"type": "string", "description": "雇用保険"}, "social": {"type": "string", "description": "社会保険合計"}, "income_tax": {"type": "string", "description": "所得税"}, "resident_tax": {"type": "string", "description": "住民税"}, "stock": {"type": "string", "description": "持株拠出金"}, "club": {"type": "string", "description": "親睦会費"}, "deductions": {"type": "string", "description": "総控除額"}, "net": {"type": "string", "description": "差引支給額"}, "work_days": {"type": "string", "description": "出勤日数"}, "off_work": {"type": "string", "description": "休出日数"}, "holiday_days": {"type": "string", "description": "指定休日数"}, "paid_used": {"type": "string", "description": "有給休日数"}, "paid_days": {"type": "string", "description": "有給休残日数"}, "ot": {"type": "string", "description": "早出残業時間"}, "night": {"type": "string", "description": "深夜勤務時間"}, "off_time": {"type": "string", "description": "休日勤務時間"}, "commute": {"type": "string", "description": "通勤回数"}, "uncertain_fields": {"type": "array", "items": {"type": "string"}, "description": "自信のない項目のキー名"}}, "required": ["doc_type", "label_text", "label_year", "label_month", "base", "large", "safety", "ot_pay", "night_pay", "off_pay", "commute_pay", "gross", "health", "childcare", "care", "pension", "employment", "social", "income_tax", "resident_tax", "stock", "club", "deductions", "net", "work_days", "off_work", "holiday_days", "paid_used", "paid_days", "ot", "night", "off_time", "commute", "uncertain_fields"], "additionalProperties": false}}, MODELS = {"claude": "claude-sonnet-5-6", "gemini": "gemini-3.8-flash"};
+const aiKey = () => { try { return localStorage.getItem(AIKEY) || ''; } catch { return ''; } };
+const isClaude = k => k.startsWith('sk-ant-');
+const canRead = async () => !!aiKey();
+const b64 = async b => { const u = new Uint8Array(await b.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); };
 async function readPhoto(kind, images) {
-  const s = await canRead();
-  if (!s) throw new Error('この画面では写真を読み取れません。手入力してください。');
-  let raw;
-  try { raw = await s.json(PROMPTS[kind], { images, modelTier: kind === 'classify' ? 'default' : 'complex', cache: false }); }
-  catch (e) { throw new Error({ not_granted: '写真の読み取りが許可されませんでした。手入力もできます。', rate_limited: 'Claudeの利用上限に達しています。時間をおくか、手入力してください。' }[e?.code] || '読み取れませんでした。もう一度試すか、手入力してください。'); }
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('読み取り結果を解釈できませんでした。もう一度お試しください。');
-  return raw;
+  const key = aiKey(), data = await Promise.all(images.map(b64)), claude = isClaude(key);
+  const [url, headers, body] = claude
+    ? ['https://api.anthropic.com/v1/messages', { 'x-api-key': key, 'anthropic-version': '2026-10-21', 'anthropic-dangerous-direct-browser-access': 'true' },
+      { model: MODELS.claude, max_tokens: 16000, messages: [{ role: 'user', content: [...data.map(d => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: d } })), { type: 'text', text: PROMPTS[kind] }] }], output_config: { format: { type: 'json_schema', schema: SCHEMAS[kind] } } }]
+    : [`https://generativelanguage.googleapis.com/v1beta/models/${MODELS.gemini}:generateContent`, { 'x-goog-api-key': key },
+      { contents: [{ role: 'user', parts: [...data.map(d => ({ inlineData: { mimeType: 'image/jpeg', data: d } })), { text: PROMPTS[kind] }] }], generationConfig: { responseFormat: { text: { mimeType: 'application/json', schema: SCHEMAS[kind] } } } }];
+  let r;
+  try { r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) }); }
+  catch { throw new Error('読み取りのサーバーにつながりませんでした。電波を確かめてください。'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`${{ 400: 'APIキーか写真に問題があります。', 401: 'APIキーが正しくありません。', 403: 'このAPIキーでは使えません。', 404: 'このモデルは使えなくなっています。', 429: '利用上限か残高不足です。' }[r.status] || '読み取れませんでした。'}（${r.status} ${String(j.error?.message || '').slice(0, 120)}）`);
+  const c = j.candidates?.[0], done = claude ? j.stop_reason === 'end_turn' : c?.finishReason === 'STOP';
+  if (!done) throw new Error('読み取りが途中で止まりました。もう一度お試しください。');
+  const text = claude ? j.content.filter(x => x.type === 'text').map(x => x.text).join('') : c.content.parts.filter(p => !p.thought).map(p => p.text || '').join('');
+  try { const v = JSON.parse(text); if (v && typeof v === 'object' && !Array.isArray(v)) return v; } catch { /* 下でまとめて知らせる */ }
+  throw new Error('読み取り結果を解釈できませんでした。もう一度お試しください。');
 }
 const num = v => { const m = norm(v).match(/\d+/); return m ? +m[0] : null; };
 const list = v => Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : [];
@@ -408,31 +439,36 @@ const clean = (kind, doc, ym) => kind === 'manual' ? cleanManual(doc, daysOf(ym)
 /* 画面からの呼び出し口。通信はせず、すべてこの端末の中で処理する */
 async function api(url, opt = {}) {
   const [, , top, ym, kind, act] = url.split('/'), all = store.docs;
-  if (top === 'months') { const current = monthOf(new Date(), store.closing); return { current, months: [...new Set([...Object.keys(all), current])].sort().reverse().map(m => summarize(m, all)) }; }
+  if (top === 'months') { const current = monthOf(new Date(), store.closing); return { current, months: [...new Set([...Object.keys(all), ...await photoMonths(), current])].sort().reverse().map(m => summarize(m, all)) }; }
   if (top === 'auto') {
     const images = opt.body.getAll('photo');
     const type = (await readPhoto('classify', images)).doc_type, kd = Object.keys(DOC_TYPES).find(x => DOC_TYPES[x] === type);
     if (!kd) throw new Error('書類の種類が分かりませんでした。書類全体が写るように撮るか、月を開いて登録してください。');
-    const raw = await readPhoto(kd, images), m = labelMonth(kd, raw, monthOf(new Date(), store.closing)), res = { kind: kd, raw, ym: m, photos: images.map(b => URL.createObjectURL(b)) };
+    const raw = await readPhoto(kd, images), m = labelMonth(kd, raw, monthOf(new Date(), store.closing)), res = { kind: kd, raw, ym: m, photos: urls(images), upload_id: hold(images) };
     return m ? { ...res, ...interpret(kd, raw, m), exists: !!all[m]?.[kd] } : res;
   }
   if (!kind) {
     const s = summarize(ym, all), prev = shift(ym, -1);
-    return { ...s, docs: all[ym] || {}, photos: { manual: [], book: [], slip: [], bonus: [] }, days: daysOf(ym), fields: FIELDS, ai: !!await canRead(), previous: all[prev] ? summarize(prev, all) : null };
+    return { ...s, docs: all[ym] || {}, photos: Object.fromEntries(await Promise.all(KINDS.map(async k => [k, urls(await getPhotos(ym, k))]))), days: daysOf(ym), fields: FIELDS, ai: !!await canRead(), previous: all[prev] ? summarize(prev, all) : null };
   }
   if (act === 'interpret') return interpret(kind, opt.json, ym);
   if (act === 'extract') {
-    const images = opt.body.getAll('photo'), res = { photos: images.map(b => URL.createObjectURL(b)) };
-    try { const raw = await readPhoto(kind, images); return { ...res, raw, ...interpret(kind, raw, ym) }; } catch (e) { return { ...res, error: e.message }; }
+    const images = opt.body.getAll('photo');
+    if (!aiKey()) { await addPhotos(ym, kind, images); return { photos: urls(await getPhotos(ym, kind)), note: '写真をこのスマホに保存しました。写真を見ながら、下の欄に入力してください。' }; }
+    const res = { photos: urls(images), upload_id: hold(images) };
+    try { const raw = await readPhoto(kind, images); return { ...res, raw, ...interpret(kind, raw, ym) }; } catch (e) { return { ...res, error: `${e.message} 写真を見ながら入力するか、「保存」を押せば写真だけ残せます。` }; }
   }
   if (act === 'preview') { const [doc, errors] = clean(kind, opt.json, ym); return { doc, errors, summary: summarize(ym, { ...all, [ym]: { ...all[ym], [kind]: doc } }) }; }
-  if (opt.method === 'DELETE') { delete all[ym][kind]; if (!Object.keys(all[ym]).length) delete all[ym]; persist(); return {}; }
+  if (opt.method === 'DELETE') { await dropPhotos(ym, kind); if (all[ym]) delete all[ym][kind]; if (!all[ym]) return {}; if (!Object.keys(all[ym]).length) delete all[ym]; persist(); return {}; }
   const [doc, errors] = clean(kind, opt.json.doc, ym);
   if (Object.keys(errors).length) throw new Error('直す必要がある欄が残っています。');
+  const held = HELD.get(opt.json.upload_id), keep = async () => { if (held) { await addPhotos(ym, kind, held); HELD.delete(opt.json.upload_id); } };
+  if (held && !Object.values(doc).some(v => v != null && !(Array.isArray(v) && !v.length))) { await keep(); return {}; }
   if (!Object.values(doc).some(v => v != null && !(Array.isArray(v) && !v.length))) throw new Error('入力がないため保存していません。');
   if (kind === 'manual') doc.closing = all[ym]?.manual?.closing ?? store.closing;
   const now = new Date();
   (all[ym] ||= {})[kind] = { ...doc, updated: `${iso(now)}T${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}` };
+  await keep();
   persist();
   return {};
 }
@@ -499,7 +535,7 @@ async function listPage() {
       <span class="r">${m.alerts ? `<span class="pill bad">要確認 ${m.alerts}件</span>` : ''}</span></a>`;
   };
   main.innerHTML = `${INSTALL()}${months.some(m => Object.values(m.has).some(Boolean)) ? '' : INTRO}<div class="card"${ai ? '' : ' hidden'}><label class="btn pick primary" style="width:100%">写真をまとめて読み取る<input type="file" id="many" accept="image/*" multiple></label>
-      <p class="sub" style="margin:8px 0 0">手書き表・出勤簿・給与明細・賞与明細を混ぜて選べます。種類と月は自動で見分けます。写真はClaudeに送られ、あなたのClaudeの利用枠を使います。</p></div>
+      <p class="sub" style="margin:8px 0 0">手書き表・出勤簿・給与明細・賞与明細を混ぜて選べます。種類と月は自動で見分けます。写真は読み取りのため${isClaude(aiKey()) ? 'Anthropic' : 'Google'}に送られます。</p></div>
     <div id="queue"></div>${months.map(card).join('')}
     <form class="card row" id="open"><label for="ym" style="flex:1 1 100%">ほかの月を開く（勤怠の対象月）</label>
       <select id="ym" style="flex:1">${Array.from({ length: 36 }, (_, i) => shift(current, 1 - i)).map(y => `<option value="${y}" ${y === shift(current, -1) ? 'selected' : ''}>${ymName(y)}（${mon(shift(y, 1))}支給）</option>`).join('')}</select>
@@ -592,7 +628,7 @@ async function monthPage(ym) {
     ${hero ? `<div class="card"><div class="sub">${hero[0]}</div><div class="big num">${hero[1]}</div><div class="sub num">${hero[2]}</div></div>` : ''}
     ${d.alerts ? `<div class="note err">確認が必要な箇所が${d.alerts}件あります。赤い箇所を見てください。</div>` : ''}
     ${d.commute_notice ? `<div class="note err">通勤手当 ${yen(d.commute_notice.pay)}は、${mon(d.commute_notice.from)}度の1回${yen(d.commute_notice.rate)}で計算すると${d.commute_notice.paid}回分です。明細の通勤回数は${d.commute_notice.count}回なので、会社に確認する価値があります。</div>` : ''}
-    <div class="card">${['manual', 'book', 'slip', 'bonus'].map(k => `<div class="doc"><div><b>${NUM[k]} ${KIND[k]}</b><div class="sub">${d.has[k] ? `${d.updated[k].slice(5, 16).replace('-', '/').replace('T', ' ')} 保存${k === 'bonus' && d.bonus_net != null ? `・手取り ${yen(d.bonus_net)}` : ''}` : k === 'bonus' ? `${mon(d.pay_ym)}に支給があれば` : k === 'slip' ? `${mon(d.pay_ym)}支給の明細` : '未登録'}</div></div>
+    <div class="card">${['manual', 'book', 'slip', 'bonus'].map(k => `<div class="doc"><div><b>${NUM[k]} ${KIND[k]}</b><div class="sub">${d.has[k] ? `${d.updated[k].slice(5, 16).replace('-', '/').replace('T', ' ')} 保存${k === 'bonus' && d.bonus_net != null ? `・手取り ${yen(d.bonus_net)}` : ''}` : k === 'bonus' ? `${mon(d.pay_ym)}に支給があれば` : k === 'slip' ? `${mon(d.pay_ym)}支給の明細` : '未登録'}${d.photos[k].length ? `・写真${d.photos[k].length}枚` : ''}</div></div>
       <a class="btn ${d.has[k] || k === 'bonus' ? '' : 'primary'}" href="#/e/${ym}/${k}">${d.has[k] ? '確認・修正' : '登録する'}</a></div>`).join('')}</div>
     ${compared ? `<h2>3つの書類の突き合わせ</h2><div class="card"><table><tr><th></th><th>①手書き</th><th>②出勤簿</th><th>③明細</th></tr>
       ${d.compare.map(r => `<tr class="${r.state === 'diff' ? 'diff' : ''}"><td>${r.label}</td>${['manual', 'book', 'slip'].map(k => `<td>${fmt(r, r.values[k])}</td>`).join('')}</tr>
@@ -628,8 +664,8 @@ async function editPage(ym, kind) {
   const uncertain = new Set(), pending = {};
   head(`${NUM[kind]} ${KIND[kind]}`, `#/m/${ym}`);
   main.innerHTML = `<p class="sub">${ymName(ym)}${kind === 'slip' || kind === 'bonus' ? `（${mon(d.pay_ym)}支給の明細）` : ''}</p>
-    <div class="card"${d.ai ? '' : ' hidden'}><label class="btn pick ${d.has[kind] ? '' : 'primary'}" id="pickl">${d.has[kind] ? '写真を撮り直して読み取る' : '写真から読み取る'}<input type="file" id="pick" accept="image/*" multiple></label>
-      <p class="sub" style="margin:8px 0 0">4枚まで。写真はClaudeに送られ、あなたのClaudeの利用枠を使います。写真はこのアプリには保存されません。</p></div>
+    <div class="card"><label class="btn pick ${d.has[kind] ? '' : 'primary'}" id="pickl">${d.ai ? (d.has[kind] ? '写真を撮り直して読み取る' : '写真から読み取る') : '写真を撮る・アルバムから選ぶ'}<input type="file" id="pick" accept="image/*" multiple></label>
+      <p class="sub" style="margin:8px 0 0">${d.ai ? `4枚まで。写真は読み取りのため${isClaude(aiKey()) ? 'Anthropic' : 'Google'}に送られ、このスマホにも保存されます。` : '4枚まで。写真はこのスマホの中だけに保存されます。'}</p></div>
     <div id="msg"></div><div id="photo"></div><div id="form"></div>
     <div class="bar"><div class="sub num" id="sum"></div><button class="primary" id="save">保存</button></div>
     ${d.has[kind] ? '<p style="margin-top:16px"><button class="plain danger" id="del">この書類の記録を削除</button></p>' : ''}`;
@@ -638,9 +674,10 @@ async function editPage(ym, kind) {
   const showPhotos = urls => {
     if (!urls.length) return $('#photo').innerHTML = '';
     $('#photo').innerHTML = `<div class="photo"><div class="view" tabindex="0" aria-label="書類の写真">${urls.map(u => `<img src="${u}" alt="">`).join('')}</div>
-      <div class="row"><button class="plain" data-z>拡大</button><button class="plain" data-h>写真を隠す</button></div></div>`;
+      <div class="row"><button class="plain" data-z>拡大</button><button class="plain" data-h>写真を隠す</button>${uploadId ? '' : '<button class="plain danger" data-rm>写真を削除</button>'}</div></div>`;
     const box = $('.photo');
     $('[data-z]', box).onclick = e => { e.target.textContent = box.classList.toggle('z') ? '縮小' : '拡大'; };
+    if ($('[data-rm]', box)) $('[data-rm]', box).onclick = async () => { if (!await ask('この書類の写真を、このアプリから削除します。スマホのアルバムの写真は消えません。', '削除する')) return; try { await dropPhotos(ym, kind); showPhotos([]); $('#msg').innerHTML = ''; toast('写真を削除しました'); } catch (e) { toast(e.message); } };
     $('[data-h]', box).onclick = e => { e.target.textContent = box.classList.toggle('hide') ? '写真を表示' : '写真を隠す'; };
   };
   showPhotos(d.photos[kind]);
@@ -729,8 +766,10 @@ async function editPage(ym, kind) {
   }
   /* 書類の月が違うときは、読み取り結果を持ったまま正しい月へ移れるようにする */
   function result(res) {
-    uploadId = res.upload_id; dirty = true; showPhotos(res.photos);
+    uploadId = res.upload_id; showPhotos(res.photos);
     const msg = $('#msg');
+    if (res.note) { msg.innerHTML = `<div class="note">${esc(res.note)}</div>`; return; }
+    dirty = true;
     if (res.error) { msg.innerHTML = `<div class="note err">${esc(res.error)}</div>`; return; }
     if (res.suggest) {
       msg.innerHTML = `<div class="note err"><p>書類の表記は「${esc(res.label)}」なので、<b>${ymName(res.suggest)}</b>の書類のようです。</p><div class="row"><button class="primary" id="mv">${ymName(res.suggest)}に登録する</button><button id="stay">このまま${mon(ym)}度に使う</button></div></div>`;
@@ -751,7 +790,7 @@ async function editPage(ym, kind) {
     if (!files.length) return;
     if (files.length > 4) return toast('写真は4枚までです。');
     const msg = $('#msg'), lock = on => { $('#pick').disabled = $('#save').disabled = on; $('#pickl').style.opacity = on ? .5 : 1; $$('input,select', form).forEach(i => { i.disabled = on; }); };
-    lock(true); msg.innerHTML = '<div class="card busy">写真を読み取っています。この画面のままお待ちください。</div>';
+    lock(true); msg.innerHTML = `<div class="card busy">${d.ai ? '写真を読み取っています' : '写真を取り込んでいます'}。この画面のままお待ちください。</div>`;
     try {
       const body = new FormData();
       for (const f of files) body.append('photo', await toJpeg(f), 'photo.jpg');
@@ -812,16 +851,19 @@ async function settingsPage() {
   head('設定', '#/');
   main.innerHTML = `<h2>勤怠の締め日</h2><div class="card"><select id="closing" aria-label="締め日"><option value="0">末日</option>${Array.from({ length: 28 }, (_, i) => `<option value="${i + 1}" ${store.closing === i + 1 ? 'selected' : ''}>${i + 1}日</option>`).join('')}</select>
       <p class="sub" style="margin:8px 0 0">20日締めなら、10月度は9月21日〜10月20日になります。</p></div>
-    <h2>記録の控え</h2><div class="card"><p class="sub">記録はこの端末のブラウザの中だけにあります。コピーしてメモ帳などに貼っておくと、機種変更やデータが消えたときに戻せます。給与の情報が入っているので、人に送らないでください。</p>
+    <h2>写真の自動読み取り</h2><div class="card"><p class="sub">${aiKey() ? `${isClaude(aiKey()) ? 'Claude' : 'Gemini'}のAPIキーが入っています。写真から数字を自動で入れられます。` : 'なくても使えます。ご自分のGeminiかClaudeのAPIキーを入れると、写真から数字を自動で入れられます。料金はキーの持ち主にかかります。'}写真はGoogleかAnthropicに送られます。Geminiの無料枠では、送った内容がGoogleの製品改善に使われます。キーはこのスマホの中だけに保存されるので、共用のスマホでは入れないでください。</p><input id="key" type="password" autocomplete="off" aria-label="APIキー" placeholder="APIキーを貼り付け"><div class="row" style="margin-top:8px"><button id="ks">キーを保存</button>${aiKey() ? '<button id="kd" class="danger">キーを削除</button>' : ''}</div></div>
+    <h2>記録の控え</h2><div class="card"><p class="sub">記録はこの端末のブラウザの中だけにあります。コピーしてメモ帳などに貼っておくと、機種変更やデータが消えたときに戻せます。給与の情報が入っているので、人に送らないでください。写真は控えに入りません。</p>
       <div class="row"><button id="bk">控えをコピー</button><button id="csv">表計算用（CSV）をコピー</button></div><textarea id="out" readonly hidden aria-label="コピーする文字列" style="margin-top:10px"></textarea></div>
     <h2>控えから戻す</h2><div class="card"><textarea id="in" aria-label="控えの文字列" placeholder="コピーしておいた控えを貼り付け"></textarea><div class="row" style="margin-top:8px"><button id="rs">この控えで置き換える</button></div></div>
     <h2>計算のしかた</h2><div class="card"><ul class="pt"><li>実働は、終了 − 開始 − 休憩。8時間を超えた分が早出・残業です</li><li>見込みは、直近の明細の単価 × 今月の時間と回数。基本給と手当は同額とみなします</li><li>見込みは目安です。実際の支給額は給与明細で確かめてください</li></ul></div>
     <p><button class="plain danger" id="wipe">この端末の記録をすべて削除</button></p>`;
   $('#closing').onchange = e => { store.closing = +e.target.value; try { persist(); toast('締め日を変えました'); } catch (x) { toast(x.message); } };
+  $('#ks').onclick = () => { const v = $('#key').value.trim(); if (!v) return toast('APIキーを貼り付けてください'); try { localStorage.setItem(AIKEY, v); toast('キーを保存しました'); settingsPage(); } catch { toast('このブラウザでは保存できません'); } };
+  if ($('#kd')) $('#kd').onclick = () => { localStorage.removeItem(AIKEY); toast('キーを削除しました'); settingsPage(); };
   $('#bk').onclick = () => copy(JSON.stringify(store), '控えをコピーしました', $('#out'));
   $('#csv').onclick = () => copy(monthlyCsv(), 'CSVをコピーしました', $('#out'));
   $('#rs').onclick = async () => { const v = $('#in').value.trim(); if (!v) return toast('控えを貼り付けてください'); if (Object.keys(store.docs).length && !await ask('いまの記録を、貼り付けた控えで置き換えます。', '置き換える')) return; try { restore(v); toast('控えから戻しました'); nav('#/'); } catch (e) { toast(e.message); } };
-  $('#wipe').onclick = async () => { if (!await ask('この端末に保存した勤怠と給与の記録をすべて削除します。元に戻せません。', 'すべて削除')) return; store = { closing: 0, docs: {} }; try { persist(); } catch { /* 保存できない端末では画面の中だけ消える */ } toast('削除しました'); nav('#/'); };
+  $('#wipe').onclick = async () => { if (!await ask('この端末に保存した勤怠と給与の記録、写真、APIキーをすべて削除します。元に戻せません。', 'すべて削除')) return; store = { closing: 0, docs: {} }; try { localStorage.removeItem(AIKEY); await photoDb('readwrite', s => s.clear()); persist(); } catch { /* 保存できない端末では画面の中だけ消える */ } toast('削除しました'); nav('#/'); };
 }
 
 /* ---------- 画面の切り替え ---------- */
