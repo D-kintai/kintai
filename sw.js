@@ -1,5 +1,5 @@
 /* 電波がなくても開けるように、画面だけを端末に置く。記録はここでは扱わない */
-const CACHE = 'kintai-2', FILES = ['./', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'kintai-3', FILES = ['./', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 addEventListener('install', e => { skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); });
 addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('kintai-') && k !== CACHE).map(k => caches.delete(k)))).then(() => clients.claim())));
 /* つながるときは最新版を使い、つながらないときだけ端末の控えを使う */
