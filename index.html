@@ -1,0 +1,859 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<title>勤怠・給与まとめ</title>
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-title" content="勤怠まとめ">
+<meta name="theme-color" content="#f3f5f2" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#111312" media="(prefers-color-scheme:dark)">
+<meta name="claude:search" content="手書きの勤怠管理表・会社の出勤簿・給与明細書を1ヶ月ごとにまとめて突き合わせる、スマホ向けの勤怠給与管理アプリ。残業時間の集計、給与の見込み、書類どうしの差分、明細の検算ができる。timesheet and payslip checker, overtime tracker.">
+<style>
+:root{color-scheme:light;--bg:#f3f5f2;--card:#fff;--ink:#191919;--sub:#5f6662;--line:#dde1dc;--accent:#1d5a4c;--on:#fff;--soft:#e5eee9;
+--warn-bg:#fff3d6;--warn-ink:#6b4700;--bad:#b42323;--bad-bg:#fde9e7;--ok:#1a6b2b;--s1:#257de0;--s2:#f47230}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#111312;--card:#191919;--ink:#efefef;--sub:#a5aba7;--line:#333836;--accent:#7fc4ae;--on:#10201b;--soft:#22302b;
+--warn-bg:#3a2d0c;--warn-ink:#f5d58a;--bad:#ff9a92;--bad-bg:#401d1b;--ok:#7fd492;--s1:#338ced;--s2:#e76624}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#111312;--card:#191919;--ink:#efefef;--sub:#a5aba7;--line:#333836;--accent:#7fc4ae;--on:#10201b;--soft:#22302b;
+--warn-bg:#3a2d0c;--warn-ink:#f5d58a;--bad:#ff9a92;--bad-bg:#401d1b;--ok:#7fd492;--s1:#338ced;--s2:#e76624}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Hiragino Sans","Noto Sans CJK JP",sans-serif;-webkit-text-size-adjust:100%}
+header,main{max-width:720px;margin:0 auto;padding:0 16px}
+header{display:flex;align-items:center;gap:8px;min-height:56px;padding-top:env(safe-area-inset-top)}
+header h1{font-size:1.125rem;margin:0;flex:1}
+header a{color:var(--accent);text-decoration:none;padding:10px 0;min-width:44px}
+header a:last-child{text-align:right}
+main{padding-bottom:calc(48px + env(safe-area-inset-bottom))}
+h2{font-size:1rem;margin:28px 0 8px}
+p{margin:0 0 8px}
+.num{font-variant-numeric:tabular-nums}
+.sub{color:var(--sub);font-size:.875rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:0 0 12px}
+.big{font-size:2.125rem;font-weight:700;line-height:1.25;letter-spacing:-.01em}
+.big small{font-size:1rem;font-weight:500}
+button,.btn{font:inherit;font-weight:600;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:9px 14px;min-height:44px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.primary{background:var(--accent);border-color:var(--accent);color:var(--on)}
+.plain{border:0;background:none;color:var(--accent);padding:9px 4px}
+.danger{color:var(--bad)}
+button:disabled{opacity:.5}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.month{display:grid;grid-template-columns:1fr auto;gap:2px 12px;color:inherit;text-decoration:none}
+.month b{font-size:1.0625rem}
+.month .r{text-align:right}
+.pill{display:inline-block;font-size:.8125rem;border-radius:6px;padding:1px 7px;background:var(--soft);white-space:nowrap}
+.pill.bad{background:var(--bad-bg);color:var(--bad);font-weight:600}
+.pill.ok{color:var(--ok)}
+.pill.none{background:none;border:1px solid var(--line);color:var(--sub);padding:0 6px}
+.doc{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.doc:first-child{border:0;padding-top:0}.doc:last-child{padding-bottom:0}
+.doc>div:first-child{min-width:0}
+.doc .btn{flex:none}
+table{width:100%;border-collapse:collapse;font-size:.9375rem}
+th{font-weight:500;color:var(--sub);font-size:.8125rem;text-align:right;padding:4px 0 4px 6px}
+td{padding:9px 0 9px 6px;border-top:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+tr.diff td{background:var(--bad-bg)}tr.diff td:first-child{box-shadow:-8px 0 0 var(--bad-bg)}tr.diff td:last-child{box-shadow:8px 0 0 var(--bad-bg)}
+tr.why td{border:0;padding-top:0;text-align:left!important;font-size:.875rem;color:var(--bad)}
+tr.total td{font-weight:700;border-top:2px solid var(--ink)}
+.note{background:var(--warn-bg);color:var(--warn-ink);border-radius:9px;padding:10px 12px;margin:0 0 12px;font-size:.9375rem}
+.note p:last-child{margin:0}
+.err{background:var(--bad-bg);color:var(--bad)}
+input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:7px;min-height:44px;padding:6px 8px;width:100%}
+input.bad{border-color:var(--bad);background:var(--bad-bg)}
+.days{padding:8px 10px}
+.day,.dh{display:grid;grid-template-columns:44px 1fr 1fr 48px 62px 46px;gap:5px;align-items:center}
+.dh{font-size:.75rem;color:var(--sub);text-align:center;padding:4px 0}
+.day{padding:4px 0;border-top:1px solid var(--line)}
+.day input,.day select{padding:4px 2px;text-align:center;text-align-last:center;font-variant-numeric:tabular-nums}
+.day .d{font-variant-numeric:tabular-nums;line-height:1.15;font-size:.9375rem}
+.day .d small{display:block;color:var(--sub);font-size:.75rem}
+.day .o{text-align:right;font-variant-numeric:tabular-nums;font-size:.9375rem}
+.day .m{grid-column:1/-1;font-size:.8125rem;color:var(--warn-ink)}
+.day .m.e{color:var(--bad)}
+.day .m button{min-height:36px;padding:4px 10px;font-size:.8125rem;margin:2px 0 4px 6px}
+.day.q,.f.q{background:var(--warn-bg);margin:0 -10px;padding-left:10px;padding-right:10px}
+.f{display:grid;grid-template-columns:1fr 150px;gap:2px 10px;align-items:center;padding:5px 0;border-top:1px solid var(--line)}
+.f:first-child{border:0}
+.f input{text-align:right;font-variant-numeric:tabular-nums}
+.f .m{grid-column:1/-1;font-size:.8125rem;color:var(--bad)}
+.f .m.w{color:var(--warn-ink)}
+.photo{position:sticky;top:0;z-index:2;background:var(--bg);margin:0 -16px 12px;padding:8px 16px;border-bottom:1px solid var(--line)}
+.photo .view{height:34vh;overflow:auto;border-radius:9px;background:#222;-webkit-overflow-scrolling:touch}
+.photo img{display:block;width:100%}
+.photo.z img{width:240%;max-width:none}
+.photo.hide .view{display:none}
+.photo .row{justify-content:flex-end}
+.photo .row button{min-height:40px}
+.bar{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);margin:16px -16px 0;padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:flex;gap:12px;align-items:center;justify-content:space-between;z-index:3}
+.bar .sub{line-height:1.35}
+.bar b{color:var(--ink)}
+.busy{display:flex;gap:12px;align-items:center}
+.busy:before{content:"";flex:none;width:20px;height:20px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--accent);animation:s 1s linear infinite}
+@keyframes s{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){.busy:before{animation-duration:4s}}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:9px;padding:10px 16px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;z-index:9}
+#toast.on{opacity:1}
+.chart svg{display:block;width:100%;height:auto;touch-action:pan-y}
+.chart text{fill:var(--sub);font-size:11px;font-variant-numeric:tabular-nums}
+.chart text.v{fill:var(--ink);font-weight:600;font-size:12px}
+.key{display:inline-flex;align-items:center;gap:6px;margin-right:14px}
+.key i{width:14px;height:3px;border-radius:2px;background:var(--c)}
+.tip{min-height:1.6em}
+.qr{width:220px;max-width:100%;border-radius:8px;display:block;margin:8px 0}
+label.pick{position:relative}
+label.pick input{position:absolute;inset:0;opacity:0;cursor:pointer}
+label.pick:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+td+td{white-space:nowrap}
+tr.diff.why td{box-shadow:-8px 0 0 var(--bad-bg),8px 0 0 var(--bad-bg);white-space:normal}
+td:first-child{font-size:.875rem}
+.n{display:none}.days.nt .n{display:block}.days.nt .day .n.sub{font-size:.75rem}
+input[type=checkbox]{width:20px;min-height:20px;height:20px;vertical-align:-4px;accent-color:var(--accent)}
+.bd .d{line-height:1.15;font-size:.9375rem}.bd .d small{display:block;color:var(--sub);font-size:.75rem}
+.bd{display:grid;grid-template-columns:36px 1fr 1fr 1fr;gap:8px;align-items:center;padding:4px 0;border-top:1px solid var(--line)}
+.bd:first-child{border:0}.bd input{text-align:center}
+.doc button,.doc select,.doc .busy{flex:none;white-space:nowrap}
+dialog{border:0;border-radius:14px;padding:20px;max-width:340px;width:calc(100% - 40px);background:var(--card);color:var(--ink)}dialog::backdrop{background:#0008}dialog .row{justify-content:flex-end;margin-top:14px}
+textarea{font:14px/1.5 ui-monospace,monospace;width:100%;height:110px;border:1px solid var(--line);border-radius:7px;padding:8px;background:var(--card);color:inherit}
+.pt{padding-left:1.3em;margin:0}.pt li{margin:0 0 6px}
+</style>
+</head>
+<body>
+<header id="top"></header>
+<main id="main"><p class="sub">読み込んでいます</p></main>
+<div id="toast" role="status" aria-live="polite"></div>
+<dialog id="dlg"><p id="dlgt"></p><div class="row"><button id="dlgn">やめる</button><button id="dlgy" class="primary"></button></div></dialog>
+<script>
+'use strict';
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const main = $('#main'), header = $('#top');
+const KIND = { manual: '手書きの勤怠管理表', book: '出勤簿', slip: '給与明細書', bonus: '賞与明細書' };
+const SHORT = { manual: '手書き', book: '出勤簿', slip: '明細', bonus: '賞与' };
+const NUM = { manual: '①', book: '②', slip: '③', bonus: '' };
+let dirty = false, route = 0, carry = null;
+
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const hm = m => m == null ? '—' : `${m < 0 ? '−' : ''}${Math.floor(Math.abs(m) / 60)}:${String(Math.abs(m) % 60).padStart(2, '0')}`;
+const yen = n => n == null ? '—' : `${n < 0 ? '−' : ''}${Math.abs(n).toLocaleString('ja-JP')}円`;
+const signed = (n, f) => (n > 0 ? '+' : n < 0 ? '−' : '±') + f(Math.abs(n));
+const ymName = ym => `${+ym.slice(0, 4)}年${+ym.slice(5)}月度`;
+const mon = ym => `${+ym.slice(5)}月`;
+const shift = (ym, n) => { const i = +ym.slice(0, 4) * 12 + +ym.slice(5) - 1 + n; return `${Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}`; };
+
+/* ---------- 計算 ---------- */
+const DAY = 1440, MARKS = ['', '○', '◎', '有給', '半休'], TIME_KEYS = ['ot', 'night', 'off_time'];
+const COUNT = [['work_days', '出勤日数'], ['off_work', '休出日数'], ['holiday_days', '指定休日数'], ['paid_used', '有給休日数'], ['paid_days', '有給休残日数'], ['ot', '早出残業時間'], ['night', '深夜勤務時間'], ['off_time', '休日勤務時間'], ['commute', '通勤回数']];
+const PAY = [['base', '資格給'], ['large', '大型手当'], ['safety', '無事故手当'], ['ot_pay', '時間外手当'], ['night_pay', '深夜割増手当'], ['off_pay', '休日手当'], ['commute_pay', '通勤手当'], ['gross', '総支給額']];
+const DEDUCT = [['health', '健康保険'], ['childcare', '（内）子育支援'], ['care', '介護保険'], ['pension', '厚生年金保険'], ['employment', '雇用保険'], ['social', '社会保険合計'], ['income_tax', '所得税'], ['resident_tax', '住民税'], ['stock', '持株拠出金'], ['club', '親睦会費'], ['deductions', '総控除額']];
+const BONUS = [['bonus', '賞与'], ['other_pay', 'その他'], ['gross', '総支給額'], ['health', '健康保険'], ['childcare', '（内）子育支援'], ['care', '介護保険'], ['pension', '厚生年金'], ['employment', '雇用保険'], ['social', '社保合計額'], ['income_tax', '所得税'], ['other_ded', 'その他控除'], ['stock', '持株拠出金'], ['deductions', '総控除額'], ['net', '差引支給額']];
+const FIELDS = { book: COUNT, slip: [...PAY, ...DEDUCT, ['net', '差引支給額'], ...COUNT], bonus: BONUS };
+const YEN = new Set([...PAY, ...DEDUCT, ...BONUS].map(f => f[0]));
+
+const norm = v => String(v ?? '').normalize('NFKC').trim();
+const hmText = m => m == null ? '' : `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+function twoPart(s) {
+  const m = s.match(/^(\d{1,3})\s*(?::|時間|時|h)\s*(\d{1,2})?\s*(?:分|m)?$/);
+  return m && +(m[2] || 0) < 60 ? +m[1] * 60 + +(m[2] || 0) : null;
+}
+/* 8:30・830・8 を分に直す。26:00 のような表記も可 */
+function parseClock(v) {
+  const s = norm(v); let out = twoPart(s);
+  if (out == null) {
+    const m = s.match(/^(\d{1,2})\.(\d{2})$/) || s.match(/^(\d{1,2})(\d{2})$/);
+    if (m && +m[2] < 60) out = +m[1] * 60 + +m[2]; else if (/^\d{1,2}$/.test(s)) out = +s * 60;
+  }
+  return out != null && out <= 2160 ? out : null;
+}
+/* 35:30 は時間:分、35.5 や 35.5H は小数の時間 */
+function parseDuration(v) {
+  const s = norm(v).replace(/,/g, '').toLowerCase(), t = twoPart(s);
+  return t != null ? t : /^\d{1,3}(\.\d+)?\s*(時間|h)?$/.test(s) ? Math.floor(parseFloat(s) * 60 + .5 + 1e-9) : null;
+}
+function parseBreak(v) {
+  const s = norm(v), m = s.match(/^(\d{1,3})\s*分?$/);
+  if (s === '') return 60;
+  if (m) return +m[1] > 0 && +m[1] <= 3 && !s.includes('分') ? +m[1] * 60 : +m[1];
+  return /^\d\.\d+$/.test(s) ? parseDuration(s) : twoPart(s);
+}
+const parseYen = v => { const s = norm(v).replace(/[¥\\円,\s]/g, '').replace(/^[△▲−–—]/, '-'); return /^-?\d{1,9}$/.test(s) ? +s : null; };
+const parseCount = v => { const s = norm(v).replace(/[日回\s]/g, ''); return /^\d{1,3}(\.\d+)?$/.test(s) ? +s : null; };
+
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function period(ym, closing) {
+  const end = t => { const y = +t.slice(0, 4), m = +t.slice(5), last = new Date(y, m, 0).getDate(); return new Date(y, m - 1, Math.min(closing || last, last)); };
+  const d = end(shift(ym, -1)), e = end(ym), out = [];
+  for (d.setDate(d.getDate() + 1); d <= e; d.setDate(d.getDate() + 1)) out.push(iso(d));
+  return out;
+}
+const monthOf = (d, closing) => { const ym = iso(d).slice(0, 7); return period(ym, closing).includes(iso(d)) ? ym : shift(ym, 1); };
+
+function cleanManual(doc, allowed) {
+  const days = [], errors = {};
+  for (const row of doc.days || []) {
+    const d = String(row.date || ''), err = {}, out = { date: d };
+    if (!allowed.includes(d)) continue;
+    for (const k of ['start', 'end', 'n_start', 'n_end']) { const raw = norm(row[k]), v = raw ? parseClock(raw) : null; if (raw && v == null) err[k] = '時刻として読めません'; out[k] = hmText(v); }
+    for (const k of ['break', 'n_break']) { const b = parseBreak(row[k]); if (b == null) err[k] = '休憩は分で入力してください'; out[k] = b ?? 60; }
+    if (!out.n_start && !out.n_end && !err.n_start && !err.n_end) { delete out.n_start; delete out.n_end; delete out.n_break; }
+    let mark = String(row.mark ?? '').trim(); mark = /^[〇◯Oo]$/.test(mark) ? '○' : mark;
+    out.mark = MARKS.includes(mark) ? mark : '';
+    if (Object.keys(err).length) errors[d] = err;
+    if (errors[d] || out.start || out.end || out.n_start || out.n_end || out.mark) days.push(out);
+  }
+  return [{ days: days.sort((a, b) => a.date < b.date ? -1 : 1) }, errors];
+}
+function cleanFields(kind, doc) {
+  const out = {}, errors = {};
+  for (const [k] of FIELDS[kind]) {
+    const raw = norm(doc[k]);
+    if (raw === '') { out[k] = null; continue; }
+    const v = TIME_KEYS.includes(k) ? parseDuration(raw) : YEN.has(k) ? parseYen(raw) : parseCount(raw);
+    if (v == null) errors[k] = '読み取れない値です';
+    out[k] = v != null && TIME_KEYS.includes(k) ? hmText(v) : v;
+  }
+  if (kind === 'book') {
+    const rows = [];
+    for (const r of doc.days || []) {
+      const start = parseClock(r.start), end = parseClock(r.end), ot = parseDuration(r.ot);
+      if ((norm(r.start) && start == null) || (norm(r.end) && end == null) || (norm(r.ot) && ot == null)) errors[`d${r.date}`] = '読み取れない値です';
+      if (start != null || end != null || ot) rows.push({ date: r.date, start: hmText(start), end: hmText(end), ot: hmText(ot) });
+    }
+    if (rows.length) out.days = rows;
+  }
+  return [out, errors];
+}
+
+/* 昼と夜勤の実働を合わせ、8時間を超えた分を残業とする。休日出勤は残業と分けて数える */
+function calcDay(row) {
+  const out = { work: null, ot: null, off: false, night: 0, note: '' }, notes = []; let work = null;
+  for (const [p, name] of [['', ''], ['n_', '夜勤の']]) {
+    let s = parseClock(row[`${p}start`]), e = parseClock(row[`${p}end`]);
+    if (s == null && e == null) continue;
+    if (s == null || e == null) return { ...out, note: `${name}開始か終了が空欄のため、集計に入れていません` };
+    if (e <= s) { e += DAY; if (!p) notes.push('翌日にまたがる勤務として計算'); }
+    const w = e - s - (parseBreak(row[`${p}break`]) ?? 60);
+    if (w < 0) return { ...out, note: `${name}休憩が勤務時間より長くなっています` };
+    work = (work || 0) + w;
+    for (const [lo, hi] of [[-120, 300], [1320, 1740]]) out.night += Math.max(0, Math.min(e, hi) - Math.max(s, lo));
+  }
+  if (work == null) return out;
+  if (work > 960) notes.push('実働が16時間を超えています');
+  out.off = row.mark === '○' || row.mark === '◎';
+  if (out.off) notes.push('休日出勤として計算（残業には入れていません）'); else if (row.mark === '有給') notes.push('有給の日に勤務時刻があります');
+  return { ...out, work, ot: out.off ? 0 : Math.max(0, work - 480), note: notes.join('。') };
+}
+function manualTotals(doc) {
+  const t = { work_days: 0, off_work: 0, holiday_days: 0, paid_used: 0, ot: 0, night: 0, off_time: 0, work: 0, days: {}, source: 'manual' };
+  for (const r of doc.days) {
+    const c = t.days[r.date] = calcDay(r);
+    if (c.work != null) { t.work += c.work; t.ot += c.ot; t.night += c.night; if (c.off) { t.off_work++; t.off_time += c.work; } else t.work_days++; }
+    else if (r.mark === '○' || r.mark === '◎') t.holiday_days++;
+    t.paid_used += { 有給: 1, 半休: .5 }[r.mark] || 0;
+  }
+  t.commute = t.work_days;
+  return t;
+}
+function bookTotals(b) {
+  const t = Object.fromEntries(COUNT.map(([k]) => [k, (TIME_KEYS.includes(k) ? parseDuration(b[k]) : b[k]) || 0]));
+  if (b.commute == null) t.commute = t.work_days;
+  return { ...t, source: 'book' };
+}
+/* 単価は「手当 pay ÷ 数量 qty」のまま持ち、掛けるときに1度だけ丸める */
+const RATES = [['ot', 'ot_pay', 'ot', '残業'], ['night', 'night_pay', 'night', '深夜'], ['off', 'off_pay', 'off_time', '休日勤務'], ['commute', 'commute_pay', 'commute', '通勤']];
+const rates = slip => Object.fromEntries(RATES.map(([n, pay, k]) => { const q = slip && (TIME_KEYS.includes(k) ? parseDuration(slip[k]) : slip[k]); return [n, slip?.[pay] && q ? { pay: slip[pay], qty: q } : null]; }));
+const rateValue = (r, time) => r && Math.round(r.pay / r.qty * (time ? 60 : 1) * 100) / 100;
+function slipChecks(s) {
+  if (!s) return [];
+  const plan = [['支給項目の合計', '総支給額', ['base', 'large', 'safety', 'ot_pay', 'night_pay', 'off_pay', 'commute_pay', 'bonus', 'other_pay'], 'gross'], ['健康・介護・厚生年金・雇用の合計', '社会保険合計', ['health', 'care', 'pension', 'employment'], 'social'], ['控除項目の合計', '総控除額', ['social', 'income_tax', 'resident_tax', 'stock', 'club', 'other_ded'], 'deductions']], out = [];
+  const add = (left, right, sum, printed) => out.push({ left, right, sum, printed, diff: sum - printed, ok: sum === printed });
+  for (const [l, r, ks, t] of plan) if (s[t] != null && ks.some(k => s[k] != null)) add(l, r, ks.reduce((a, k) => a + (s[k] || 0), 0), s[t]);
+  if (s.gross != null && s.deductions != null && s.net != null) add('総支給額 − 総控除額', '差引支給額', s.gross - s.deductions, s.net);
+  return out;
+}
+/* 通勤手当が、ほかの月の1回あたりの額で割ると違う回数になる月を見つける */
+function commuteNotice(ym, slips) {
+  const own = rates(slips[ym]).commute, i = m => +m.slice(0, 4) * 12 + +m.slice(5);
+  if (!own || own.pay % own.qty === 0) return null;
+  for (const m of Object.keys(slips).filter(m => m !== ym).sort((a, b) => Math.abs(i(a) - i(ym)) - Math.abs(i(b) - i(ym)) || (a < b ? -1 : 1))) {
+    const r = rates(slips[m]).commute;
+    if (r && r.pay % r.qty === 0 && own.pay % (r.pay / r.qty) === 0) return { from: m, rate: r.pay / r.qty, paid: own.pay / (r.pay / r.qty), count: own.qty, pay: own.pay };
+  }
+  return null;
+}
+function estimate(t, prior) {
+  if (!prior.length) return null;
+  const [fm, fs] = prior[0], fixed = Object.fromEntries(['base', 'large', 'safety'].map(k => [k, fs[k] || 0])), lines = [], missing = [];
+  for (const [name, pay, k, label] of RATES) {
+    const n = t[k], time = TIME_KEYS.includes(k), hit = prior.find(([, s]) => rates(s)[name]), r = hit && rates(hit[1])[name];
+    if (!n && name !== 'ot' && name !== 'commute') continue;
+    if (!r && n) missing.push(label);
+    lines.push({ key: pay, qty: n, time, from: hit ? hit[0] : null, amount: r ? Math.floor((2 * r.pay * n + r.qty) / (2 * r.qty)) : null, rate: rateValue(r, time) || null });
+  }
+  return { fixed, fixed_from: fm, lines, missing, source: t.source, days: t.work_days, ot: t.ot, gross: Object.values(fixed).reduce((a, b) => a + b, 0) + lines.reduce((a, l) => a + (l.amount || 0), 0) };
+}
+function compare(manual, book, slip) {
+  const t = manual && manualTotals(manual), rows = [], optional = ['off_work', 'paid_used', 'night', 'off_time'];
+  for (const [key, label] of COUNT) {
+    const time = TIME_KEYS.includes(key), get = d => d?.[key] == null ? null : time ? parseDuration(d[key]) : d[key];
+    const v = { manual: t && ['work_days', 'off_work', 'holiday_days', 'paid_used', 'ot', 'off_time'].includes(key) ? t[key] : null, book: get(book), slip: get(slip) };
+    if (['off_work', 'night', 'off_time'].includes(key) && !Object.values(v).some(Boolean)) continue;
+    if (optional.includes(key)) { if (slip) v.slip ??= 0; if (book) v.book ??= 0; }
+    const known = Object.entries(v).filter(x => x[1] != null), diffs = [];
+    known.forEach((a, i) => known.slice(i + 1).forEach(b => { if (a[1] !== b[1]) diffs.push({ a: a[0], b: b[0], diff: b[1] - a[1] }); }));
+    rows.push({ key, label, time, values: v, diffs, state: diffs.length ? 'diff' : known.length > 1 ? 'ok' : 'none' });
+  }
+  return rows;
+}
+function compareDays(manual, book) {
+  if (!manual || !book?.days) return [];
+  const M = Object.fromEntries(manual.days.map(r => [r.date, r])), B = Object.fromEntries(book.days.map(r => [r.date, r])), out = [];
+  for (const d of [...new Set([...Object.keys(M), ...Object.keys(B)])].sort()) {
+    const c = M[d] ? calcDay(M[d]) : { work: null }, a = c.work == null ? null : { start: M[d].start || M[d].n_start || '', end: M[d].n_end || M[d].end, ot: c.ot }, b = B[d] ? { start: B[d].start || '', end: B[d].end, ot: parseDuration(B[d].ot) || 0 } : null;
+    if (!(c.off && b) && (a || b) && (a?.end !== b?.end || a?.ot !== b?.ot)) out.push({ date: d, manual: a, book: b });
+  }
+  return out;
+}
+function bookGap(b) {
+  const printed = b?.days ? parseDuration(b.ot) : null, sum = printed == null ? 0 : b.days.reduce((a, r) => a + (parseDuration(r.ot) || 0), 0);
+  return printed != null && sum !== printed ? { sum, printed } : null;
+}
+const KINDS = ['manual', 'book', 'slip', 'bonus'];
+function summarize(ym, all) {
+  const rec = all[ym] || {}, { manual, book, slip, bonus } = rec, months = Object.keys(all).sort();
+  const prior = months.filter(m => m < ym && all[m].slip).reverse().map(m => [m, all[m].slip]);
+  const totals = manual ? manualTotals(manual) : book ? bookTotals(book) : null, cmp = compare(manual, book, slip), checks = slipChecks(slip), bonus_checks = slipChecks(bonus), gap = bookGap(book), r = rates(slip);
+  const commute_notice = commuteNotice(ym, Object.fromEntries(months.filter(m => all[m].slip).map(m => [m, all[m].slip])));
+  const ot = cmp.find(x => x.key === 'ot').values, src = ['slip', 'book', 'manual'].find(k => ot[k] != null) || null;
+  return {
+    ym, pay_ym: shift(ym, 1), has: Object.fromEntries(KINDS.map(k => [k, !!rec[k]])), updated: Object.fromEntries(Object.keys(rec).map(k => [k, rec[k].updated])),
+    totals: manual ? totals : null, estimate: totals ? estimate(totals, prior) : null, compare: cmp, checks, bonus_checks, commute_notice, book_gap: gap, day_diffs: compareDays(manual, book),
+    alerts: cmp.filter(x => x.state === 'diff').length + [...checks, ...bonus_checks].filter(c => !c.ok).length + !!gap + !!commute_notice,
+    rates: Object.fromEntries(RATES.map(([n, , k]) => [n, rateValue(r[n], TIME_KEYS.includes(k))])), ot: src && ot[src], ot_source: src, gross: slip?.gross ?? null, net: slip?.net ?? null, bonus_net: bonus?.net ?? null,
+  };
+}
+
+/*LOCAL*/
+/* ---------- 保存（この端末のブラウザの中だけ） ---------- */
+const KEY = 'kintai:v1', PROMPTS = {
+ "classify": "写真の中心に写っている書類の種類を1つ選んでください。周りに写り込んだ別の紙は無視します。\n- 勤怠管理表: 「残業・勤怠管理表」。時刻が手書き。\n- 出勤簿: 「出勤簿」。月間累計と日ごとの時刻が印字されている。\n- 給与明細書: 毎月の給与。資格給や時間外手当がある。\n- 賞与明細書: 「賞与明細書」。支給欄に賞与がある。\n- どれでもなければ、その他。\n\n次の形のJSONだけを返してください。値は、true/false を除いてすべて文字列です。\n{\"doc_type\": \"勤怠管理表\"/\"出勤簿\"/\"給与明細書\"/\"賞与明細書\"/\"その他\"}",
+ "bonus": "写真の書類を正確に書き写してください。\n- 見えている文字だけを写す。計算や推測で埋めない。\n- 空欄や読めない箇所は空文字 \"\" にし、読めたが自信がない箇所は uncertain に入れる。\n- 氏名、社員番号、会社名、口座番号は出力しない。\n- 写真が複数枚あるときは、同じ書類の続きとして1つにまとめる。\nこれは「賞与明細書」です。支給・控除の各欄と差引支給額を読み取ってください。\n- 金額は数字だけ。マイナスは先頭に - を付ける。\n- bonus=賞与、other_pay=支給欄の「その他」、other_ded=その他控除、stock=持株拠出金。\n- 「内)子育支援」は健康保険の内数の欄。印字のない項目は空文字にする。\n- 年間支給累計や振込口座の欄は写さない。\n- label_year と label_month は「支給日」の年と月にする。\n\n次の形のJSONだけを返してください。値は、true/false を除いてすべて文字列です。\n{\"doc_type\": \"勤怠管理表\"/\"出勤簿\"/\"給与明細書\"/\"賞与明細書\"/\"その他\", \"label_text\": \"書類に書かれた年月の表記そのまま。給与・賞与の明細書は「支給日」の年月日。なければ空文字\", \"label_year\": \"上の年を西暦4桁で。分からなければ空文字\", \"label_month\": \"上の月を数字で。分からなければ空文字\", \"bonus\": \"賞与\", \"other_pay\": \"その他\", \"gross\": \"総支給額\", \"health\": \"健康保険\", \"childcare\": \"（内）子育支援\", \"care\": \"介護保険\", \"pension\": \"厚生年金\", \"employment\": \"雇用保険\", \"social\": \"社保合計額\", \"income_tax\": \"所得税\", \"other_ded\": \"その他控除\", \"stock\": \"持株拠出金\", \"deductions\": \"総控除額\", \"net\": \"差引支給額\", \"uncertain_fields\": [\"文字列\", …]}",
+ "manual": "写真の書類を正確に書き写してください。\n- 見えている文字だけを写す。計算や推測で埋めない。\n- 空欄や読めない箇所は空文字 \"\" にし、読めたが自信がない箇所は uncertain に入れる。\n- 氏名、社員番号、会社名、口座番号は出力しない。\n- 写真が複数枚あるときは、同じ書類の続きとして1つにまとめる。\nこれは手書きの「残業・勤怠管理表」です。1日1行です。\n- 列は左から: 日付、曜日、通勤手段、指定休日、［実施時間］点呼時間・予定出勤時間・予定退勤時間・開始・終了・休憩時間、［夜勤時間］同じ6列、届出区分No.、事由、押印欄。\n- start / end / break は［実施時間］の「開始」「終了」「休憩時間」だけを写す。点呼時間と予定出勤・予定退勤は写さない（予定退勤はほぼ毎日 1900 なので、終了と取り違えない）。\n- ［夜勤時間］に記入があれば n_start / n_end / n_break に写す。\n- 時刻は 700、1844 のようにコロンなしで書かれている。7:00、18:44 に直す。\n- 先頭の1は「,」や「/」のように短く書かれることがある（「,711」は 17:11）。\n- 開始は15分刻み（00・15・30・45分）、終了は1分単位が普通。開始が15分刻みに読めなければ uncertain を true にする。\n- 上書きや書き直しで数字が重なっている行は uncertain を true にする。\n- 開始か終了が書きかけなら、その欄は空文字にして uncertain を true にする。\n- 押印（印影）や線のはみ出しは無視する。\n- 開始・終了・印のどれも書かれていない日は出力しない。\n- 24:00以降の表記（例: 26:00）はそのまま。\n- 「〃」「同上」は上の行と同じ値を書き、uncertain を true にする。\n- 指定休日の印は ○ と ◎ を区別する。「有」と書かれているか届出区分No.が1なら「有給」、届出区分No.が0.5なら「半休」。\n- 1と7、0と6、3と8、4と9は特に見間違えやすい。迷ったら uncertain を true にする。\n\n次の形のJSONだけを返してください。値は、true/false を除いてすべて文字列です。\n{\"doc_type\": \"勤怠管理表\"/\"出勤簿\"/\"給与明細書\"/\"賞与明細書\"/\"その他\", \"label_text\": \"書類に書かれた年月の表記そのまま。給与・賞与の明細書は「支給日」の年月日。なければ空文字\", \"label_year\": \"上の年を西暦4桁で。分からなければ空文字\", \"label_month\": \"上の月を数字で。分からなければ空文字\", \"rows\": [{\"day\": \"日にちの数字だけ。例: 5\", \"start\": \"開始時刻 H:MM\", \"end\": \"終了時刻 H:MM\", \"break\": \"休憩。書かれているとおり。空欄なら空文字\", \"mark\": \"\"/\"○\"/\"◎\"/\"有給\"/\"半休\", \"n_start\": \"夜勤時間の開始 H:MM。空欄なら空文字\", \"n_end\": \"夜勤時間の終了 H:MM。空欄なら空文字\", \"n_break\": \"夜勤時間の休憩。空欄なら空文字\", \"uncertain\": true か false}, …]}",
+ "book": "写真の書類を正確に書き写してください。\n- 見えている文字だけを写す。計算や推測で埋めない。\n- 空欄や読めない箇所は空文字 \"\" にし、読めたが自信がない箇所は uncertain に入れる。\n- 氏名、社員番号、会社名、口座番号は出力しない。\n- 写真が複数枚あるときは、同じ書類の続きとして1つにまとめる。\nこれは会社発行の「出勤簿（確認票）」です。\n上部の「月間累計」は見出しも値も2段組みで、上段の見出しは上段の値、下段の見出しは下段の値に対応します。次のとおり写してください。\n- work_days=出勤日数、off_work=休出日数、holiday_days=休日日数、paid_used=有休日数、paid_days=有休残数\n- ot=残業計（早出時間と残業時間の合計が印字された欄）、night=深夜時間、off_time=休出計、commute=勤務回数\n- days には、出勤した日だけ、日・出勤時刻（上段）・退勤時刻（その下段）・その日の残業計を写す。週ごとの「累計」行と休日は入れない。左右2段に分かれているので両方を読む。\n\n次の形のJSONだけを返してください。値は、true/false を除いてすべて文字列です。\n{\"doc_type\": \"勤怠管理表\"/\"出勤簿\"/\"給与明細書\"/\"賞与明細書\"/\"その他\", \"label_text\": \"書類に書かれた年月の表記そのまま。給与・賞与の明細書は「支給日」の年月日。なければ空文字\", \"label_year\": \"上の年を西暦4桁で。分からなければ空文字\", \"label_month\": \"上の月を数字で。分からなければ空文字\", \"work_days\": \"出勤日数\", \"off_work\": \"休出日数\", \"holiday_days\": \"指定休日数\", \"paid_used\": \"有給休日数\", \"paid_days\": \"有給休残日数\", \"ot\": \"早出残業時間\", \"night\": \"深夜勤務時間\", \"off_time\": \"休日勤務時間\", \"commute\": \"通勤回数\", \"days\": [{\"day\": \"日にちの数字だけ\", \"start\": \"出勤時刻 H:MM\", \"end\": \"退勤時刻 H:MM\", \"ot\": \"その日の残業計 H:MM\"}, …], \"uncertain_fields\": [\"文字列\", …]}",
+ "slip": "写真の書類を正確に書き写してください。\n- 見えている文字だけを写す。計算や推測で埋めない。\n- 空欄や読めない箇所は空文字 \"\" にし、読めたが自信がない箇所は uncertain に入れる。\n- 氏名、社員番号、会社名、口座番号は出力しない。\n- 写真が複数枚あるときは、同じ書類の続きとして1つにまとめる。\nこれは「給与明細書」です。支給・控除・勤怠の各欄と差引支給額を読み取ってください。\n- 金額は数字だけ。マイナスは先頭に - を付ける。\n- 項目名と金額の対応を、段組みのずれに注意して確認する。\n- 「（内）子育支援」は健康保険の内数の欄。\n- 印字のない項目は 0 ではなく空文字にする。\n- 勤怠欄の時間は「35.5H」「9.467H」のような小数。小数点以下をすべてそのまま写す。\n- 「有給休日数」（使った日数）と「有給休残日数」（残り）を取り違えない。\n- label_year と label_month は「支給日」の年と月にする。\n- 当月分と累計・年間合計の両方があれば、当月分を写す。\n\n次の形のJSONだけを返してください。値は、true/false を除いてすべて文字列です。\n{\"doc_type\": \"勤怠管理表\"/\"出勤簿\"/\"給与明細書\"/\"賞与明細書\"/\"その他\", \"label_text\": \"書類に書かれた年月の表記そのまま。給与・賞与の明細書は「支給日」の年月日。なければ空文字\", \"label_year\": \"上の年を西暦4桁で。分からなければ空文字\", \"label_month\": \"上の月を数字で。分からなければ空文字\", \"base\": \"資格給\", \"large\": \"大型手当\", \"safety\": \"無事故手当\", \"ot_pay\": \"時間外手当\", \"night_pay\": \"深夜割増手当\", \"off_pay\": \"休日手当\", \"commute_pay\": \"通勤手当\", \"gross\": \"総支給額\", \"health\": \"健康保険\", \"childcare\": \"（内）子育支援\", \"care\": \"介護保険\", \"pension\": \"厚生年金保険\", \"employment\": \"雇用保険\", \"social\": \"社会保険合計\", \"income_tax\": \"所得税\", \"resident_tax\": \"住民税\", \"stock\": \"持株拠出金\", \"club\": \"親睦会費\", \"deductions\": \"総控除額\", \"net\": \"差引支給額\", \"work_days\": \"出勤日数\", \"off_work\": \"休出日数\", \"holiday_days\": \"指定休日数\", \"paid_used\": \"有給休日数\", \"paid_days\": \"有給休残日数\", \"ot\": \"早出残業時間\", \"night\": \"深夜勤務時間\", \"off_time\": \"休日勤務時間\", \"commute\": \"通勤回数\", \"uncertain_fields\": [\"文字列\", …]}"
+};
+const DOC_TYPES = { manual: '勤怠管理表', book: '出勤簿', slip: '給与明細書', bonus: '賞与明細書' };
+let store = { closing: 0, docs: {} }, kept = true;
+try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s?.docs) store = s; localStorage.setItem(`${KEY}:test`, '1'); localStorage.removeItem(`${KEY}:test`); } catch { kept = false; }
+function persist() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { kept = false; throw new Error('このブラウザでは保存できません。プライベートブラウズを切るか、別のブラウザで開いてください。'); } }
+const INSTALL = () => matchMedia('(display-mode:standalone)').matches || navigator.standalone || !/iPhone|iPad|Android/.test(navigator.userAgent) ? '' : `<div class="note"><p><b>先にホーム画面に追加してください</b></p><p>${/Android/.test(navigator.userAgent) ? 'ブラウザのメニューから「ホーム画面に追加」を選びます。' : 'Safariの共有ボタンから「ホーム画面に追加」を選びます。'}そのあとは、できたアイコンから開いて入力します。ここで入力した記録は、アイコンの方に引き継がれないことがあります。</p></div>`;
+const INTRO = `<div class="card"><p><b>はじめに</b></p><ol class="pt"><li>直近の給与明細を1ヶ月分登録すると、残業と通勤の単価が決まります</li><li>今月の手書き表を登録すると、見込みの給与が出ます</li><li>出勤簿と明細が届いたら登録して、ズレがないか確かめます</li></ol>
+  <p class="sub" style="margin:8px 0 0">記録はこの端末のブラウザの中だけに保存され、このアプリを配った人にも見えません。ブラウザの履歴やデータを消すと記録も消えるので、「設定」で控えを取ってください。</p></div>`;
+
+/* ---------- 写真の読み取り（見ている人自身のClaudeを使う） ---------- */
+let sampler;
+async function canRead() {
+  sampler ??= (async () => { try { const s = await window.claude?.use?.('sample'); return s && (await s.limits()).images ? s : null; } catch { return null; } })();
+  return Promise.race([sampler, new Promise(ok => setTimeout(ok, 4000, null))]);
+}
+async function readPhoto(kind, images) {
+  const s = await canRead();
+  if (!s) throw new Error('この画面では写真を読み取れません。手入力してください。');
+  let raw;
+  try { raw = await s.json(PROMPTS[kind], { images, modelTier: kind === 'classify' ? 'default' : 'complex', cache: false }); }
+  catch (e) { throw new Error({ not_granted: '写真の読み取りが許可されませんでした。手入力もできます。', rate_limited: 'Claudeの利用上限に達しています。時間をおくか、手入力してください。' }[e?.code] || '読み取れませんでした。もう一度試すか、手入力してください。'); }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('読み取り結果を解釈できませんでした。もう一度お試しください。');
+  return raw;
+}
+const num = v => { const m = norm(v).match(/\d+/); return m ? +m[0] : null; };
+const list = v => Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : [];
+/* 書類の表記から勤怠の対象月を出す。給与と賞与は支給月の前の月 */
+function labelMonth(kind, raw, ym) {
+  const m = num(raw.label_month); let y = num(raw.label_year);
+  if (!m || m > 12) return null;
+  if (!y || y < 2000 || y > 2099) y = [-1, 0, 1].map(d => +ym.slice(0, 4) + d).sort((a, b) => Math.abs((a - +ym.slice(0, 4)) * 12 + m - +ym.slice(5)) - Math.abs((b - +ym.slice(0, 4)) * 12 + m - +ym.slice(5)))[0];
+  const f = `${y}-${String(m).padStart(2, '0')}`;
+  return kind === 'slip' || kind === 'bonus' ? shift(f, -1) : f;
+}
+function interpret(kind, raw, ym) {
+  if (Object.entries(DOC_TYPES).some(([k, v]) => k !== kind && v === raw.doc_type)) throw new Error(`この写真は「${raw.doc_type}」のようです。ここには${DOC_TYPES[kind]}を登録してください。`);
+  const days = daysOf(ym), byDay = Object.fromEntries(days.map(d => [+d.slice(8), d])), found = labelMonth(kind, raw, ym), warnings = [];
+  const out = { label: norm(raw.label_text), warnings, suggest: found && found !== ym ? found : null };
+  if (kind === 'manual') {
+    const rows = {}, bad = new Set();
+    for (const r of list(raw.rows)) {
+      const d = byDay[num(r.day)];
+      if (!d) { warnings.push(`対象期間にない日付の行を除きました（${norm(r.day)}日）。`); continue; }
+      if (rows[d]) { warnings.push(`${+d.slice(8)}日の行が2つ読み取られたため、先の行を使っています。`); bad.add(d); continue; }
+      const row = rows[d] = { date: d, mark: MARKS.includes(r.mark) ? r.mark : '' };
+      for (const k of ['start', 'end', 'n_start', 'n_end']) row[k] = norm(r[k]);
+      for (const k of ['break', 'n_break']) row[k] = parseBreak(r[k]) ?? norm(r[k]);
+      const s = parseClock(row.start);
+      if (r.uncertain === true || (s != null && s % 15) || typeof row.break !== 'number') bad.add(d);
+    }
+    if (!Object.keys(rows).length) warnings.push('記入のある行を読み取れませんでした。写真の向きや明るさを確認してください。');
+    return { ...out, doc: { days: Object.values(rows) }, uncertain: [...bad] };
+  }
+  const keys = FIELDS[kind].map(f => f[0]), doc = Object.fromEntries(keys.map(k => [k, norm(raw[k])]));
+  if (kind === 'book') doc.days = list(raw.days).filter(r => byDay[num(r.day)]).map(r => ({ date: byDay[num(r.day)], start: norm(r.start), end: norm(r.end), ot: norm(r.ot) }));
+  return { ...out, doc, uncertain: (Array.isArray(raw.uncertain_fields) ? raw.uncertain_fields : []).filter(k => keys.includes(k)) };
+}
+const daysOf = ym => period(ym, store.docs[ym]?.manual?.closing ?? store.closing);
+const clean = (kind, doc, ym) => kind === 'manual' ? cleanManual(doc, daysOf(ym)) : cleanFields(kind, doc);
+
+/* 画面からの呼び出し口。通信はせず、すべてこの端末の中で処理する */
+async function api(url, opt = {}) {
+  const [, , top, ym, kind, act] = url.split('/'), all = store.docs;
+  if (top === 'months') { const current = monthOf(new Date(), store.closing); return { current, months: [...new Set([...Object.keys(all), current])].sort().reverse().map(m => summarize(m, all)) }; }
+  if (top === 'auto') {
+    const images = opt.body.getAll('photo');
+    const type = (await readPhoto('classify', images)).doc_type, kd = Object.keys(DOC_TYPES).find(x => DOC_TYPES[x] === type);
+    if (!kd) throw new Error('書類の種類が分かりませんでした。書類全体が写るように撮るか、月を開いて登録してください。');
+    const raw = await readPhoto(kd, images), m = labelMonth(kd, raw, monthOf(new Date(), store.closing)), res = { kind: kd, raw, ym: m, photos: images.map(b => URL.createObjectURL(b)) };
+    return m ? { ...res, ...interpret(kd, raw, m), exists: !!all[m]?.[kd] } : res;
+  }
+  if (!kind) {
+    const s = summarize(ym, all), prev = shift(ym, -1);
+    return { ...s, docs: all[ym] || {}, photos: { manual: [], book: [], slip: [], bonus: [] }, days: daysOf(ym), fields: FIELDS, ai: !!await canRead(), previous: all[prev] ? summarize(prev, all) : null };
+  }
+  if (act === 'interpret') return interpret(kind, opt.json, ym);
+  if (act === 'extract') {
+    const images = opt.body.getAll('photo'), res = { photos: images.map(b => URL.createObjectURL(b)) };
+    try { const raw = await readPhoto(kind, images); return { ...res, raw, ...interpret(kind, raw, ym) }; } catch (e) { return { ...res, error: e.message }; }
+  }
+  if (act === 'preview') { const [doc, errors] = clean(kind, opt.json, ym); return { doc, errors, summary: summarize(ym, { ...all, [ym]: { ...all[ym], [kind]: doc } }) }; }
+  if (opt.method === 'DELETE') { delete all[ym][kind]; if (!Object.keys(all[ym]).length) delete all[ym]; persist(); return {}; }
+  const [doc, errors] = clean(kind, opt.json.doc, ym);
+  if (Object.keys(errors).length) throw new Error('直す必要がある欄が残っています。');
+  if (!Object.values(doc).some(v => v != null && !(Array.isArray(v) && !v.length))) throw new Error('入力がないため保存していません。');
+  if (kind === 'manual') doc.closing = all[ym]?.manual?.closing ?? store.closing;
+  const now = new Date();
+  (all[ym] ||= {})[kind] = { ...doc, updated: `${iso(now)}T${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}` };
+  persist();
+  return {};
+}
+let toastT;
+function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 3500); }
+function head(title, back, right = '') {
+  header.innerHTML = `${back ? `<a href="${back}">戻る</a>` : ''}<h1>${esc(title)}</h1>${right}`;
+  document.title = title;
+}
+
+/* ---------- まとめて読み取り ----------
+   1枚ずつ種類と月を見分け、結果を並べる。確認画面で保存したものから「保存済み」になる */
+const queue = [];
+let working = false;
+const unsaved = () => queue.some(q => q.state === 'wait' || q.state === 'read' || q.state === 'ready');
+function drawQueue() {
+  const el = $('#queue'); if (!el) return;
+  el.innerHTML = queue.length ? `<div class="card">${queue.map((q, i) => {
+    const r = q.res, name = r?.kind ? `${r.ym ? ymName(r.ym) : '月が不明'}・${KIND[r.kind]}` : `写真 ${i + 1}`;
+    const sub = q.state === 'wait' ? '順番待ち' : q.state === 'read' ? '読み取り中' : q.state === 'done' ? '保存済み' : q.state === 'bad' ? esc(q.error)
+      : !r.ym ? '月を選んでください' : `${r.uncertain.length ? `自信のない箇所 ${r.uncertain.length}・` : ''}まだ保存していません${r.exists ? '（登録済みの書類の更新）' : ''}`;
+    return `<div class="doc"><div><b>${name}</b><div class="sub">${sub}</div></div>${q.state === 'read' ? '<div class="busy" aria-hidden="true"></div>'
+      : q.state === 'ready' && r.ym ? `<button class="primary" data-open="${i}">確認する</button>`
+        : q.state === 'ready' ? `<select data-ym="${i}" aria-label="勤怠の対象月" style="width:auto"><option value="">月を選ぶ</option>${Array.from({ length: 14 }, (_, n) => shift(q.now, 1 - n)).map(y => `<option value="${y}">${ymName(y)}</option>`).join('')}</select>`
+          : q.state === 'bad' ? `<button data-drop="${i}">消す</button>` : ''}</div>`;
+  }).join('')}${working || unsaved() ? '' : '<div class="doc"><span></span><button data-clear>一覧を閉じる</button></div>'}</div>` : '';
+}
+async function openItem(i, ym) {
+  const q = queue[i];
+  try {
+    if (ym) Object.assign(q.res, await api(`/api/month/${ym}/${q.res.kind}/interpret`, { method: 'POST', json: q.res.raw }), { ym });
+    carry = { ym: q.res.ym, kind: q.res.kind, res: { ...q.res, suggest: null }, item: q };
+    nav(`#/e/${q.res.ym}/${q.res.kind}`);
+  } catch (e) { toast(e.message); }
+}
+async function runQueue() {
+  if (working) return;
+  working = true;
+  for (let q; (q = queue.find(x => x.state === 'wait'));) {
+    q.state = 'read'; drawQueue();
+    try {
+      const body = new FormData(); body.append('photo', await toJpeg(q.file), 'photo.jpg');
+      const res = await api('/api/auto', { method: 'POST', body });
+      if (res.error) throw new Error(res.error);
+      q.res = res; q.state = 'ready';
+    } catch (e) { q.state = 'bad'; q.error = e.message; }
+    q.file = null; drawQueue();
+  }
+  working = false; drawQueue();
+}
+
+/* ---------- 一覧 ---------- */
+async function listPage() {
+  const { months, current } = await api('/api/months');
+  head('勤怠・給与まとめ', '', '<a href="#/settings">設定</a>');
+  const ai = await canRead();
+  const card = m => {
+    const any = m.has.manual || m.has.book || m.has.slip || m.has.bonus, est = m.gross == null && m.estimate;
+    return `<a class="card month" href="#/m/${m.ym}">
+      <b>${ymName(m.ym)}</b><b class="r num">${m.net != null ? yen(m.net) : est ? yen(m.estimate.gross) : '—'}</b>
+      <span class="sub">${mon(m.pay_ym)}支給${m.ot != null ? `・残業 <span class="num">${hm(m.ot)}</span>` : ''}</span>
+      <span class="sub r">${m.net != null ? '手取り' : est ? '見込み総支給額' : any ? '' : 'まだ記録がありません'}</span>
+      <span>${['manual', 'book', 'slip'].map(k => `<span class="pill ${m.has[k] ? 'ok' : 'none'}">${SHORT[k]}${m.has[k] ? '済' : '未'}</span>`).join(' ')}${m.has.bonus ? ' <span class="pill ok">賞与</span>' : ''}</span>
+      <span class="r">${m.alerts ? `<span class="pill bad">要確認 ${m.alerts}件</span>` : ''}</span></a>`;
+  };
+  main.innerHTML = `${INSTALL()}${months.some(m => Object.values(m.has).some(Boolean)) ? '' : INTRO}<div class="card"${ai ? '' : ' hidden'}><label class="btn pick primary" style="width:100%">写真をまとめて読み取る<input type="file" id="many" accept="image/*" multiple></label>
+      <p class="sub" style="margin:8px 0 0">手書き表・出勤簿・給与明細・賞与明細を混ぜて選べます。種類と月は自動で見分けます。写真はClaudeに送られ、あなたのClaudeの利用枠を使います。</p></div>
+    <div id="queue"></div>${months.map(card).join('')}
+    <form class="card row" id="open"><label for="ym" style="flex:1 1 100%">ほかの月を開く（勤怠の対象月）</label>
+      <select id="ym" style="flex:1">${Array.from({ length: 36 }, (_, i) => shift(current, 1 - i)).map(y => `<option value="${y}" ${y === shift(current, -1) ? 'selected' : ''}>${ymName(y)}（${mon(shift(y, 1))}支給）</option>`).join('')}</select>
+      <button>開く</button></form>
+    <div id="charts"></div>`;
+  drawQueue();
+  $('#many').onchange = e => {
+    const files = [...e.target.files]; e.target.value = '';
+    if (files.length > 20) return toast('一度に選べるのは20枚までです。');
+    queue.push(...files.map(file => ({ file, state: 'wait', now: current }))); drawQueue(); runQueue();
+  };
+  $('#queue').onclick = e => {
+    const { open, drop, clear } = e.target.dataset;
+    if (open) openItem(+open); else if (drop) { queue.splice(+drop, 1); drawQueue(); } else if (clear != null) { queue.length = 0; drawQueue(); }
+  };
+  $('#queue').onchange = e => { if (e.target.value) openItem(+e.target.dataset.ym, e.target.value); };
+  $('#open').onsubmit = e => { e.preventDefault(); nav(`#/m/${$('#ym').value}`); };
+  const data = months.slice().reverse().filter(m => m.ot != null || m.gross != null).slice(-12);
+  if (data.length > 1) {
+    $('#charts').innerHTML = `<h2>推移</h2><div class="card chart" id="c1"></div><div class="card chart" id="c2"></div>`;
+    chart($('#c1'), data, { title: '残業時間', bar: true, series: [{ name: '残業', get: m => m.ot }], fmt: hm, tick: v => `${v / 60}h`, unit: 60 });
+    chart($('#c2'), data, { title: '総支給額と手取り（明細で確定した月）', series: [{ name: '総支給額', get: m => m.gross }, { name: '手取り', get: m => m.net }], fmt: yen, tick: v => v ? `${v / 10000}万` : '0', unit: 10000 });
+  }
+}
+
+/* 棒は0から、折れ線は確定月だけを結ぶ。タップで値を表示し、数値は上の一覧でも読める */
+function chart(el, data, o) {
+  const W = 340, H = 170, L = 36, R = 12, T = 20, B = 22;
+  const max = Math.max(1, ...data.flatMap(m => o.series.map(s => s.get(m) ?? 0))) / o.unit;
+  const step = [1, 2, 5, 10, 20, 50, 100, 200, 500].find(s => max / s <= 4) || Math.ceil(max / 4);
+  const top = Math.ceil(max / step) * step, bw = (W - L - R) / data.length;
+  const x = i => L + bw * (i + .5), y = v => T + (H - T - B) * (1 - v / o.unit / top);
+  let g = '';
+  for (let v = 0; v <= top; v += step) g += `<line x1="${L}" x2="${W - R}" y1="${y(v * o.unit)}" y2="${y(v * o.unit)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(v * o.unit) + 4}" text-anchor="end">${o.tick(v * o.unit)}</text>`;
+  data.forEach((m, i) => { if (data.length <= 7 || (data.length - 1 - i) % 2 === 0) g += `<text x="${x(i)}" y="${H - 5}" text-anchor="middle">${mon(m.ym)}</text>`; });
+  o.series.forEach((s, n) => {
+    const c = `var(--s${n + 1})`, pts = data.map((m, i) => [i, s.get(m)]).filter(p => p[1] != null);
+    if (o.bar) {
+      const w = Math.min(24, bw - 4);
+      pts.forEach(([i, v]) => { const h = y(0) - y(v), r = Math.min(4, h); if (h > 0) g += `<path fill="${c}" d="M${x(i) - w / 2} ${y(0)}v${-(h - r)}q0 ${-r} ${r} ${-r}h${w - 2 * r}q${r} 0 ${r} ${r}v${h - r}z"/>`; });
+    } else {
+      let d = '', prev = -9;
+      pts.forEach(([i, v]) => { d += `${i === prev + 1 ? 'L' : 'M'}${x(i)} ${y(v)}`; prev = i; });
+      g += `<path d="${d}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+      pts.forEach(([i, v]) => g += `<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="${c}" stroke="var(--card)" stroke-width="2"/>`);
+    }
+  });
+  g += `<line class="cur" y1="${T}" y2="${H - B}" stroke="var(--sub)" visibility="hidden"/>`;
+  el.innerHTML = `<b>${o.title}</b><div>${o.series.length > 1 ? o.series.map((s, n) => `<span class="key sub"><i style="--c:var(--s${n + 1})"></i>${s.name}</span>`).join('') : ''}</div>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${o.title}の推移">${g}</svg><div class="tip sub num"></div>`;
+  const svg = $('svg', el), tip = $('.tip', el);
+  const show = i => {
+    const m = data[i], src = o.bar && m.ot_source !== 'slip' ? `（${SHORT[m.ot_source] || ''}の集計）` : '';
+    tip.textContent = `${ymName(m.ym)}　${o.series.map(s => `${s.name} ${s.get(m) == null ? '未確定' : o.fmt(s.get(m))}`).join('　')}${src}`;
+    const c = $('.cur', svg); c.setAttribute('x1', x(i)); c.setAttribute('x2', x(i));
+  };
+  show(data.length - 1);
+  const move = e => { const b = svg.getBoundingClientRect(), i = Math.floor(((e.clientX - b.left) / b.width * W - L) / bw); if (i >= 0 && i < data.length) { show(i); $('.cur', svg).setAttribute('visibility', 'visible'); } };
+  svg.onpointermove = move; svg.onpointerdown = move;
+  svg.onpointerleave = () => $('.cur', svg).setAttribute('visibility', 'hidden');
+}
+
+/* ---------- 1ヶ月 ---------- */
+const estTable = (e, slip) => {
+  const act = k => slip ? `<td>${yen(slip[k])}</td>` : '';
+  const NAME = { ot_pay: '時間外手当', night_pay: '深夜割増手当', off_pay: '休日手当', commute_pay: '通勤手当' };
+  const rest = slip ? ['night_pay', 'off_pay'].filter(k => slip[k] && !e.lines.some(l => l.key === k)) : [];
+  const line = (n, v, k, why = '') => `<tr><td>${n}${why ? `<div class="sub num">${why}</div>` : ''}</td><td>${yen(v)}</td>${act(k)}</tr>`;
+  return `<table><tr><th></th><th>見込み</th>${slip ? '<th>実際</th>' : ''}</tr>
+    ${line('資格給', e.fixed.base, 'base')}${line('大型手当', e.fixed.large, 'large')}${line('無事故手当', e.fixed.safety, 'safety')}
+    ${e.lines.map(l => line(NAME[l.key], l.amount, l.key, l.rate ? `${l.rate.toLocaleString()}円 × ${l.time ? hm(l.qty) : `${l.qty}回`}` : '')).join('')}
+    ${rest.map(k => line(NAME[k], null, k)).join('')}
+    <tr class="total"><td>総支給額</td><td>${yen(e.gross)}</td>${act('gross')}</tr></table>
+    <p class="sub" style="margin-top:8px">${e.source === 'book' ? '出勤簿の数字' : '手書き表の集計'}と、${mon(e.lines.find(l => l.from)?.from || e.fixed_from)}度（${mon(shift(e.fixed_from, 1))}支給）の明細の単価から計算しています。資格給・大型手当・無事故手当は同額とみなしています。${e.lines.some(l => l.key === 'night_pay') && e.source === 'manual' ? '深夜は休憩を引いていないため、多めに出ることがあります。' : ''}${e.missing.length ? `${e.missing.join('と')}の単価が分かる明細がまだないため、その分は含まれていません。` : ''}</p>`;
+};
+
+async function monthPage(ym) {
+  const d = await api(`/api/month/${ym}`), slip = d.docs.slip;
+  head(ymName(ym), '#/');
+  const fmt = (r, v) => v == null ? '—' : r.time ? hm(v) : v;
+  const unit = (r, v) => r.time ? hm(v) : `${v}${r.key === 'commute' ? '回' : '日'}`;
+  const compared = d.compare.some(r => r.state !== 'none');
+  const p = d.previous, delta = (n, a, b, f) => a != null && b != null ? `<tr><td>${n}</td><td>${f(b)}</td><td>${f(a)}</td><td>${signed(a - b, f)}</td></tr>` : '';
+  const deltas = p ? delta('残業時間', d.ot, p.ot, hm) + delta('総支給額', d.gross, p.gross, yen) + delta('手取り', d.net, p.net, yen) : '';
+  const hero = slip?.net != null ? ['差引支給額（手取り）', yen(slip.net), `総支給額 ${yen(slip.gross)}・控除 ${yen(slip.deductions)}`]
+    : d.estimate ? ['現時点の見込み総支給額', yen(d.estimate.gross), `出勤 ${d.estimate.days}日・残業 ${hm(d.estimate.ot)}（${d.estimate.source === 'book' ? '出勤簿' : '手書き'}から）`]
+      : d.totals ? ['早出・残業の合計', hm(d.totals.ot), '過去の給与明細を1ヶ月分登録すると、見込み額も表示します']
+        : null;
+  main.innerHTML = `<p class="sub">勤怠 ${d.days[0].slice(5).replace('-', '/')}〜${d.days.at(-1).slice(5).replace('-', '/')}・給与 ${+d.pay_ym.slice(0, 4)}年${mon(d.pay_ym)}支給</p>
+    ${hero ? `<div class="card"><div class="sub">${hero[0]}</div><div class="big num">${hero[1]}</div><div class="sub num">${hero[2]}</div></div>` : ''}
+    ${d.alerts ? `<div class="note err">確認が必要な箇所が${d.alerts}件あります。赤い箇所を見てください。</div>` : ''}
+    ${d.commute_notice ? `<div class="note err">通勤手当 ${yen(d.commute_notice.pay)}は、${mon(d.commute_notice.from)}度の1回${yen(d.commute_notice.rate)}で計算すると${d.commute_notice.paid}回分です。明細の通勤回数は${d.commute_notice.count}回なので、会社に確認する価値があります。</div>` : ''}
+    <div class="card">${['manual', 'book', 'slip', 'bonus'].map(k => `<div class="doc"><div><b>${NUM[k]} ${KIND[k]}</b><div class="sub">${d.has[k] ? `${d.updated[k].slice(5, 16).replace('-', '/').replace('T', ' ')} 保存${k === 'bonus' && d.bonus_net != null ? `・手取り ${yen(d.bonus_net)}` : ''}` : k === 'bonus' ? `${mon(d.pay_ym)}に支給があれば` : k === 'slip' ? `${mon(d.pay_ym)}支給の明細` : '未登録'}</div></div>
+      <a class="btn ${d.has[k] || k === 'bonus' ? '' : 'primary'}" href="#/e/${ym}/${k}">${d.has[k] ? '確認・修正' : '登録する'}</a></div>`).join('')}</div>
+    ${compared ? `<h2>3つの書類の突き合わせ</h2><div class="card"><table><tr><th></th><th>①手書き</th><th>②出勤簿</th><th>③明細</th></tr>
+      ${d.compare.map(r => `<tr class="${r.state === 'diff' ? 'diff' : ''}"><td>${r.label}</td>${['manual', 'book', 'slip'].map(k => `<td>${fmt(r, r.values[k])}</td>`).join('')}</tr>
+        ${r.diffs.length ? `<tr class="diff why"><td colspan="4">${r.diffs.map(x => `${SHORT[x.b]}は${SHORT[x.a]}より ${unit(r, Math.abs(x.diff))} ${x.diff > 0 ? '多い' : '少ない'}`).join('、')}</td></tr>` : ''}`).join('')}</table>
+      ${d.compare.every(r => r.state !== 'diff') ? '<p class="sub" style="margin-top:8px">比べられる項目はすべて一致しています。</p>' : ''}</div>` : ''}
+    ${d.day_diffs.length ? `<h2>手書きと出勤簿で違う日</h2><div class="card"><table><tr><th></th><th>①手書き</th><th>②出勤簿</th></tr>${d.day_diffs.map(x => `<tr><td>${+x.date.slice(5, 7)}/${+x.date.slice(8)}</td>${[x.manual, x.book].map(v => `<td>${v ? `${v.start || ''}〜${v.end}<div class="sub">残業 ${hm(v.ot)}</div>` : '勤務なし'}</td>`).join('')}</tr>`).join('')}</table></div>` : ''}
+    ${d.book_gap ? `<div class="note err">出勤簿の日ごとの残業を足すと${hm(d.book_gap.sum)}ですが、月間累計は${hm(d.book_gap.printed)}です。日ごとの読み取りを確認してください。</div>` : ''}
+    ${[['明細の検算', d.checks], ['賞与明細の検算', d.bonus_checks]].map(([t, cs]) => cs.length ? `<h2>${t}</h2><div class="card"><table><tr><th></th><th>計算</th><th>印字</th></tr>${cs.map(c => `<tr class="${c.ok ? '' : 'diff'}"><td>${c.right}</td><td>${yen(c.sum)}</td><td>${yen(c.printed)}</td></tr>
+      ${c.ok ? '' : `<tr class="diff why"><td colspan="3">${c.left}と${yen(Math.abs(c.diff))}ずれています。誤読か、このアプリにない項目が明細にある可能性があります。</td></tr>`}`).join('')}</table></div>` : '').join('')}
+    ${d.estimate ? `<h2>${slip ? '見込みと実際' : '見込みの内訳'}</h2><div class="card">${estTable(d.estimate, slip)}</div>` : ''}
+    ${Object.values(d.rates).some(Boolean) ? `<h2>この明細から出した単価</h2><div class="card"><table>${[['ot', '残業'], ['night', '深夜割増'], ['off', '休日勤務'], ['commute', '通勤']].filter(([k]) => d.rates[k]).map(([k, n]) => `<tr><td>${n}</td><td>${d.rates[k].toLocaleString()}円／${k === 'commute' ? '回' : '時間'}</td></tr>`).join('')}</table></div>` : ''}
+    ${deltas ? `<h2>前月との比較</h2><div class="card"><table><tr><th></th><th>${mon(p.ym)}度</th><th>${mon(ym)}度</th><th>差</th></tr>${deltas}</table></div>` : ''}`;
+}
+
+/* ---------- 写真 ---------- */
+/* iPhoneのHEICもここでJPEGに直し、文字が読める大きさに縮める */
+async function toJpeg(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image(); img.src = url;
+    try { await img.decode(); } catch { throw new Error('この写真を開けませんでした。HEICの場合はiPhoneかSafariから選ぶか、JPEGにしてください。'); }
+    const k = Math.min(1, 2500 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    return await new Promise((ok, ng) => c.toBlob(b => b ? ok(b) : ng(new Error('写真を変換できませんでした。')), 'image/jpeg', .88));
+  } finally { URL.revokeObjectURL(url); }
+}
+
+/* ---------- 確認・修正 ---------- */
+async function editPage(ym, kind) {
+  const d = await api(`/api/month/${ym}`), me = route, item = carry?.ym === ym && carry.kind === kind ? carry.item : null;
+  let uploadId = null, seq = 0, label = '';
+  const uncertain = new Set(), pending = {};
+  head(`${NUM[kind]} ${KIND[kind]}`, `#/m/${ym}`);
+  main.innerHTML = `<p class="sub">${ymName(ym)}${kind === 'slip' || kind === 'bonus' ? `（${mon(d.pay_ym)}支給の明細）` : ''}</p>
+    <div class="card"${d.ai ? '' : ' hidden'}><label class="btn pick ${d.has[kind] ? '' : 'primary'}" id="pickl">${d.has[kind] ? '写真を撮り直して読み取る' : '写真から読み取る'}<input type="file" id="pick" accept="image/*" multiple></label>
+      <p class="sub" style="margin:8px 0 0">4枚まで。写真はClaudeに送られ、あなたのClaudeの利用枠を使います。写真はこのアプリには保存されません。</p></div>
+    <div id="msg"></div><div id="photo"></div><div id="form"></div>
+    <div class="bar"><div class="sub num" id="sum"></div><button class="primary" id="save">保存</button></div>
+    ${d.has[kind] ? '<p style="margin-top:16px"><button class="plain danger" id="del">この書類の記録を削除</button></p>' : ''}`;
+  const form = $('#form');
+
+  const showPhotos = urls => {
+    if (!urls.length) return $('#photo').innerHTML = '';
+    $('#photo').innerHTML = `<div class="photo"><div class="view" tabindex="0" aria-label="書類の写真">${urls.map(u => `<img src="${u}" alt="">`).join('')}</div>
+      <div class="row"><button class="plain" data-z>拡大</button><button class="plain" data-h>写真を隠す</button></div></div>`;
+    const box = $('.photo');
+    $('[data-z]', box).onclick = e => { e.target.textContent = box.classList.toggle('z') ? '縮小' : '拡大'; };
+    $('[data-h]', box).onclick = e => { e.target.textContent = box.classList.toggle('hide') ? '写真を表示' : '写真を隠す'; };
+  };
+  showPhotos(d.photos[kind]);
+
+  /* 入力欄 */
+  if (kind === 'manual') {
+    const saved = Object.fromEntries((d.docs.manual?.days || []).map(r => [r.date, r]));
+    const nights = Object.values(saved).some(r => r.n_start || r.n_end);
+    form.innerHTML = `<p class="sub">時刻は 830 のように数字だけでも入力できます。休憩は分です。<br><label><input type="checkbox" id="nt" ${nights ? 'checked' : ''}> 夜勤の欄を表示</label></p><div class="card days ${nights ? 'nt' : ''}"><div class="dh"><span></span><span>開始</span><span>終了</span><span>休憩</span><span>印</span><span>残業</span></div>
+      ${d.days.map(x => { const r = saved[x] || {}, w = new Date(`${x}T00:00`).getDay(), n = `${+x.slice(5, 7)}月${+x.slice(8)}日`;
+        return `<div class="day" data-d="${x}"><div class="d">${+x.slice(8)}<small>${'日月火水木金土'[w]}</small></div>
+        <input data-k="start" inputmode="numeric" aria-label="${n} 開始" value="${esc(r.start)}"><input data-k="end" inputmode="numeric" aria-label="${n} 終了" value="${esc(r.end)}">
+        <input data-k="break" inputmode="numeric" aria-label="${n} 休憩" value="${esc(r.break ?? 60)}">
+        <select data-k="mark" aria-label="${n} 印">${['', '○', '◎', '有給', '半休'].map(m => `<option ${m === (r.mark || '') ? 'selected' : ''}>${m}</option>`).join('')}</select>
+        <div class="o"></div><div class="n sub">夜勤</div>${[['n_start', '夜勤開始'], ['n_end', '夜勤終了'], ['n_break', '夜勤休憩']].map(([k, l]) => `<input class="n" data-k="${k}" inputmode="numeric" aria-label="${n} ${l}" value="${esc(r[k] ?? (k === 'n_break' ? 60 : ''))}">`).join('')}<div class="m" hidden></div></div>`; }).join('')}</div>`;
+    $('#nt').onchange = e => $('.days', form).classList.toggle('nt', e.target.checked);
+  } else {
+    const v = d.docs[kind] || {}, all = d.fields[kind];
+    const groups = kind === 'book' ? [['月間の累計', all]] : kind === 'bonus' ? [['支給', all.slice(0, 3)], ['控除', all.slice(3, 13)], ['差引', all.slice(13)]] : [['支給', all.slice(0, 8)], ['控除', all.slice(8, 19)], ['差引', all.slice(19, 20)], ['勤怠', all.slice(20)]];
+    const money = new Set(kind === 'bonus' ? all.map(f => f[0]) : kind === 'slip' ? all.slice(0, 20).map(f => f[0]) : []);
+    form.innerHTML = groups.map(([t, fs]) => `<h2>${t}</h2><div class="card">${fs.map(([k, l]) => `<div class="f" data-f="${k}"><label for="f-${k}">${l}</label>
+      <input id="f-${k}" data-k="${k}" ${['ot', 'night', 'off_time'].includes(k) ? 'placeholder="35:30 か 35.5"' : `inputmode="${money.has(k) && k !== 'income_tax' ? 'numeric' : k === 'income_tax' ? 'text' : 'decimal'}"`} data-money="${money.has(k) ? 1 : ''}" value="${esc(money.has(k) && v[k] != null ? v[k].toLocaleString() : v[k])}"><div class="m" hidden></div></div>`).join('')}</div>`).join('') + (kind === 'book' ? `<h2>日ごとの出勤・退勤・残業計</h2><p class="sub">手書き表と1日ずつ比べるための欄です。空欄でも保存できます。</p><div class="card days"><div class="bd dh"><span></span><span>出勤</span><span>退勤</span><span>残業計</span></div>${d.days.map(x => { const r = (v.days || []).find(q => q.date === x) || {}, n = `${+x.slice(5, 7)}月${+x.slice(8)}日`; return `<div class="bd" data-d="${x}"><span class="d num">${+x.slice(8)}<small>${'日月火水木金土'[new Date(`${x}T00:00`).getDay()]}</small></span><input data-b="start" inputmode="numeric" aria-label="${n} 出勤" value="${esc(r.start)}"><input data-b="end" inputmode="numeric" aria-label="${n} 退勤" value="${esc(r.end)}"><input data-b="ot" aria-label="${n} 残業計" value="${esc(r.ot)}"></div>`; }).join('')}</div>` : '') + '<div id="live"></div>';
+  }
+
+  const collect = () => kind === 'manual'
+    ? { days: $$('.day', form).map(r => Object.fromEntries([['date', r.dataset.d], ...$$('[data-k]', r).map(i => [i.dataset.k, i.value])])) }
+    : Object.fromEntries([...$$('[data-k]', form).map(i => [i.dataset.k, i.value]), ...(kind === 'book' ? [['days', $$('.bd[data-d]', form).map(r => ({ date: r.dataset.d, start: $('[data-b=start]', r).value, end: $('[data-b=end]', r).value, ot: $('[data-b=ot]', r).value })).filter(r => r.start || r.end || r.ot)]] : [])]);
+
+  async function refresh() {
+    const n = ++seq;
+    let r;
+    try { r = await api(`/api/month/${ym}/${kind}/preview`, { method: 'POST', json: collect() }); }
+    catch (e) { if (n === seq && me === route) toast(e.message); return; }
+    if (n !== seq || me !== route) return;
+    const s = r.summary, put = (i, v) => { if (i !== document.activeElement) i.value = v; };
+    if (kind === 'manual') {
+      const rows = Object.fromEntries(r.doc.days.map(x => [x.date, x]));
+      $$('.day', form).forEach(el => {
+        const x = el.dataset.d, c = s.totals.days[x] || {}, er = r.errors[x] || {}, row = rows[x];
+        $$('input', el).forEach(i => { const bad = !!er[i.dataset.k]; i.classList.toggle('bad', bad); if (row && !bad && row[i.dataset.k] != null) put(i, row[i.dataset.k]); });
+        $('.o', el).textContent = c.ot == null ? '' : hm(c.ot);
+        const p = pending[x], text = Object.values(er).join('、') || c.note || (uncertain.has(x) ? '読み取りに自信がない行です。写真と見比べてください' : ''), m = $('.m', el);
+        m.className = `m ${Object.keys(er).length ? 'e' : ''}`; m.hidden = !text && !p;
+        m.innerHTML = esc(text) + (p ? `${text ? '<br>' : ''}今回の読み取り: ${esc([p.start && `${p.start}〜${p.end}`, p.start && `休憩${p.break}`, p.n_start && `夜勤${p.n_start}〜${p.n_end}`, p.mark].filter(Boolean).join(' '))}<button data-use="${x}">これに置き換える</button>` : '');
+        el.classList.toggle('q', uncertain.has(x) || !!p);
+      });
+      $('#sum').innerHTML = `出勤 <b>${s.totals.work_days}日</b>・指定休 <b>${s.totals.holiday_days}日</b>・残業 <b>${hm(s.totals.ot)}</b>${s.estimate ? `<br>見込み総支給額 <b>${yen(s.estimate.gross)}</b>` : ''}`;
+    } else {
+      $$('.f', form).forEach(el => {
+        const i = $('input', el), k = i.dataset.k, er = r.errors[k], m = $('.m', el);
+        i.classList.toggle('bad', !!er);
+        if (!er && r.doc[k] != null) put(i, i.dataset.money ? r.doc[k].toLocaleString() : r.doc[k]);
+        const q = uncertain.has(k); el.classList.toggle('q', q); m.hidden = !er && !q; m.className = `m ${er ? '' : 'w'}`;
+        m.textContent = er || (q ? '写真と見比べてください' : '');
+      });
+      $$('.bd[data-d]', form).forEach(el => { const er = !!r.errors[`d${el.dataset.d}`], row = (r.doc.days || []).find(q => q.date === el.dataset.d); $$('input', el).forEach(i => { i.classList.toggle('bad', er); if (row && !er) put(i, row[i.dataset.b] ?? ''); }); });
+      const bad = (kind === 'bonus' ? s.bonus_checks : s.checks).filter(c => !c.ok), diff = kind === 'bonus' ? [] : s.compare.filter(c => c.state === 'diff');
+      $('#live').innerHTML = bad.length || diff.length ? `<div class="note err">${bad.map(c => `<p>${c.left}（${yen(c.sum)}）が、印字の${c.right}（${yen(c.printed)}）と${yen(Math.abs(c.diff))}合いません。</p>`).join('')}${diff.map(c => `<p>${c.label}がほかの書類と違います。</p>`).join('')}</div>` : '';
+      $('#sum').innerHTML = bad.length || diff.length ? `<b>合わない項目 ${bad.length + diff.length}件</b><br>このままでも保存できます` : kind === 'slip' && s.net != null ? `手取り <b>${yen(s.net)}</b>` : '';
+    }
+  }
+  form.addEventListener('change', e => {
+    dirty = true;
+    const day = e.target.closest('.day'); if (day) uncertain.delete(day.dataset.d); else uncertain.delete(e.target.dataset.k);
+    refresh();
+  });
+  form.addEventListener('input', () => { dirty = true; });
+  const showNight = () => { $('#nt').checked = true; $('.days', form).classList.add('nt'); };
+  const setDay = (x, r) => { if (r.n_start || r.n_end) showNight(); const el = $(`.day[data-d="${x}"]`, form); for (const k of ['start', 'end', 'break', 'mark', 'n_start', 'n_end', 'n_break']) $(`[data-k="${k}"]`, el).value = r[k]; };
+  form.addEventListener('click', e => { const x = e.target.dataset.use; if (x) { setDay(x, pending[x]); delete pending[x]; dirty = true; refresh(); } });
+
+  /* 読み取り結果の反映。手書き表は、入力済みの日を上書きせずに違いだけ知らせる */
+  function fill(res) {
+    uncertain.clear(); res.uncertain.forEach(u => uncertain.add(u));
+    if (kind === 'manual') {
+      Object.keys(pending).forEach(k => delete pending[k]);
+      for (const r of res.doc.days) {
+        const el = $(`.day[data-d="${r.date}"]`, form), cur = Object.fromEntries($$('[data-k]', el).map(i => [i.dataset.k, i.value]));
+        if (!cur.start && !cur.end && !cur.mark && !cur.n_start && !cur.n_end) setDay(r.date, r);
+        else { uncertain.delete(r.date); if (['start', 'end', 'mark', 'n_start', 'n_end'].some(k => cur[k] !== r[k]) || (r.start && String(cur.break) !== String(r.break))) pending[r.date] = r; }
+      }
+    } else {
+      for (const [k, v] of Object.entries(res.doc)) if (k !== 'days') $(`#f-${k}`).value = v;
+      for (const r of kind === 'book' ? res.doc.days : []) { const el = $(`.bd[data-d="${r.date}"]`, form); $('[data-b=start]', el).value = r.start ?? ''; $('[data-b=end]', el).value = r.end; $('[data-b=ot]', el).value = r.ot; }
+    }
+  }
+  /* 書類の月が違うときは、読み取り結果を持ったまま正しい月へ移れるようにする */
+  function result(res) {
+    uploadId = res.upload_id; dirty = true; showPhotos(res.photos);
+    const msg = $('#msg');
+    if (res.error) { msg.innerHTML = `<div class="note err">${esc(res.error)}</div>`; return; }
+    if (res.suggest) {
+      msg.innerHTML = `<div class="note err"><p>書類の表記は「${esc(res.label)}」なので、<b>${ymName(res.suggest)}</b>の書類のようです。</p><div class="row"><button class="primary" id="mv">${ymName(res.suggest)}に登録する</button><button id="stay">このまま${mon(ym)}度に使う</button></div></div>`;
+      $('#mv').onclick = async () => {
+        try { carry = { ym: res.suggest, kind, res: { ...res, ...await api(`/api/month/${res.suggest}/${kind}/interpret`, { method: 'POST', json: res.raw }), suggest: null } }; dirty = false; nav(`#/e/${res.suggest}/${kind}`); }
+        catch (x) { toast(x.message); }
+      };
+      $('#stay').onclick = () => { result({ ...res, suggest: null }); refresh(); };
+      return;
+    }
+    fill(res);
+    const n = uncertain.size + Object.keys(pending).length;
+    msg.innerHTML = `<div class="note"><p><b>まだ保存していません。</b>写真と見比べて、違うところを直してから保存してください。${n ? `黄色の${n}か所は特に確認が必要です。` : ''}</p>
+      ${res.label ? `<p>書類の表記: ${esc(res.label)}</p>` : ''}${res.warnings.map(w => `<p>${esc(w)}</p>`).join('')}</div>`;
+  }
+  $('#pick').onchange = async e => {
+    const files = [...e.target.files]; e.target.value = '';
+    if (!files.length) return;
+    if (files.length > 4) return toast('写真は4枚までです。');
+    const msg = $('#msg'), lock = on => { $('#pick').disabled = $('#save').disabled = on; $('#pickl').style.opacity = on ? .5 : 1; $$('input,select', form).forEach(i => { i.disabled = on; }); };
+    lock(true); msg.innerHTML = '<div class="card busy">写真を読み取っています。この画面のままお待ちください。</div>';
+    try {
+      const body = new FormData();
+      for (const f of files) body.append('photo', await toJpeg(f), 'photo.jpg');
+      const res = await api(`/api/month/${ym}/${kind}/extract`, { method: 'POST', body });
+      if (me !== route) return;
+      msg.innerHTML = ''; result(res);
+    } catch (err) { if (me === route) msg.innerHTML = `<div class="note err">${esc(err.message)}</div>`; }
+    if (me === route) { lock(false); refresh(); }
+  };
+  $('#save').onclick = async () => {
+    const b = $('#save'); b.disabled = true;
+    try {
+      await api(`/api/month/${ym}/${kind}`, { method: 'PUT', json: { doc: collect(), upload_id: uploadId } });
+      dirty = false; toast('保存しました');
+      if (item) { item.state = 'done'; nav('#/'); } else nav(`#/m/${ym}`);
+    } catch (e) { toast(e.message); b.disabled = false; await refresh(); $('.bad', form)?.scrollIntoView({ block: 'center' }); }
+  };
+  if ($('#del')) $('#del').onclick = async () => {
+    if (!await ask(`${ymName(ym)}の${KIND[kind]}の記録を削除します。元に戻せません。`, '削除する')) return;
+    try { await api(`/api/month/${ym}/${kind}`, { method: 'DELETE' }); dirty = false; toast('削除しました'); nav(`#/m/${ym}`); }
+    catch (e) { toast(e.message); }
+  };
+  if (carry?.ym === ym && carry.kind === kind) result(carry.res);
+  carry = null;
+  refresh();
+}
+
+/* ---------- 設定 ---------- */
+function ask(text, yes) {
+  const d = $('#dlg'); $('#dlgt').textContent = text; $('#dlgy').textContent = yes;
+  return new Promise(ok => { d.onclose = () => ok(d.returnValue === 'yes'); d.returnValue = ''; $('#dlgy').onclick = () => d.close('yes'); $('#dlgn').onclick = () => d.close(''); d.showModal(); });
+}
+const csvCell = v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+function monthlyCsv() {
+  const all = store.docs, head = ['勤怠の対象月', '給与の支給月', '手書き_出勤日数', '手書き_指定休日数', '手書き_有給', '手書き_早出残業', ...['book', 'slip', 'bonus'].flatMap(k => FIELDS[k].map(f => `${KIND[k]}_${f[1]}`)), '見込み総支給額', '要確認の件数'];
+  return [head, ...Object.keys(all).sort().map(ym => { const s = summarize(ym, all), t = s.totals; return [ym, s.pay_ym, ...(t ? [t.work_days, t.holiday_days, t.paid_used, hmText(t.ot)] : ['', '', '', '']), ...['book', 'slip', 'bonus'].flatMap(k => FIELDS[k].map(f => all[ym][k]?.[f[0]])), s.estimate?.gross, s.alerts]; })].map(r => r.map(csvCell).join(',')).join('\n');
+}
+async function copy(text, done, box) {
+  try { await navigator.clipboard.writeText(text); toast(done); }
+  catch { box.hidden = false; box.value = text; box.focus(); box.select(); toast('自動でコピーできませんでした。選択された文字をコピーしてください。'); }
+}
+function restore(text) {
+  let s; try { s = JSON.parse(text); } catch { throw new Error('控えの文字列ではないようです。全体を貼り付けてください。'); }
+  if (!s || typeof s.docs !== 'object' || !s.docs || Array.isArray(s.docs)) throw new Error('控えの文字列ではないようです。');
+  const docs = {}, before = store;
+  store = { closing: Number.isInteger(s.closing) && s.closing >= 0 && s.closing <= 28 ? s.closing : 0, docs };
+  try {
+    for (const [ym, rec] of Object.entries(s.docs)) if (/^20\d\d-(0[1-9]|1[0-2])$/.test(ym) && rec) for (const k of KINDS) if (rec[k] && typeof rec[k] === 'object') {
+      const closing = Number.isInteger(rec[k].closing) ? rec[k].closing : store.closing;
+      const [doc] = k === 'manual' ? cleanManual({ days: list(rec[k].days) }, period(ym, closing)) : cleanFields(k, { ...rec[k], days: list(rec[k].days).map(r => ({ date: /^\d{4}-\d\d-\d\d$/.test(r.date) ? r.date : '', start: r.start, end: r.end, ot: r.ot })).filter(r => r.date) });
+      if (k === 'manual') doc.closing = closing;
+      (docs[ym] ||= {})[k] = { ...doc, updated: /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(rec[k].updated) ? rec[k].updated : `${iso(new Date())}T00:00` };
+    }
+    persist();
+  } catch (e) { store = before; throw e; }
+}
+async function settingsPage() {
+  head('設定', '#/');
+  main.innerHTML = `<h2>勤怠の締め日</h2><div class="card"><select id="closing" aria-label="締め日"><option value="0">末日</option>${Array.from({ length: 28 }, (_, i) => `<option value="${i + 1}" ${store.closing === i + 1 ? 'selected' : ''}>${i + 1}日</option>`).join('')}</select>
+      <p class="sub" style="margin:8px 0 0">20日締めなら、10月度は9月21日〜10月20日になります。</p></div>
+    <h2>記録の控え</h2><div class="card"><p class="sub">記録はこの端末のブラウザの中だけにあります。コピーしてメモ帳などに貼っておくと、機種変更やデータが消えたときに戻せます。給与の情報が入っているので、人に送らないでください。</p>
+      <div class="row"><button id="bk">控えをコピー</button><button id="csv">表計算用（CSV）をコピー</button></div><textarea id="out" readonly hidden aria-label="コピーする文字列" style="margin-top:10px"></textarea></div>
+    <h2>控えから戻す</h2><div class="card"><textarea id="in" aria-label="控えの文字列" placeholder="コピーしておいた控えを貼り付け"></textarea><div class="row" style="margin-top:8px"><button id="rs">この控えで置き換える</button></div></div>
+    <h2>計算のしかた</h2><div class="card"><ul class="pt"><li>実働は、終了 − 開始 − 休憩。8時間を超えた分が早出・残業です</li><li>見込みは、直近の明細の単価 × 今月の時間と回数。基本給と手当は同額とみなします</li><li>見込みは目安です。実際の支給額は給与明細で確かめてください</li></ul></div>
+    <p><button class="plain danger" id="wipe">この端末の記録をすべて削除</button></p>`;
+  $('#closing').onchange = e => { store.closing = +e.target.value; try { persist(); toast('締め日を変えました'); } catch (x) { toast(x.message); } };
+  $('#bk').onclick = () => copy(JSON.stringify(store), '控えをコピーしました', $('#out'));
+  $('#csv').onclick = () => copy(monthlyCsv(), 'CSVをコピーしました', $('#out'));
+  $('#rs').onclick = async () => { const v = $('#in').value.trim(); if (!v) return toast('控えを貼り付けてください'); if (Object.keys(store.docs).length && !await ask('いまの記録を、貼り付けた控えで置き換えます。', '置き換える')) return; try { restore(v); toast('控えから戻しました'); nav('#/'); } catch (e) { toast(e.message); } };
+  $('#wipe').onclick = async () => { if (!await ask('この端末に保存した勤怠と給与の記録をすべて削除します。元に戻せません。', 'すべて削除')) return; store = { closing: 0, docs: {} }; try { persist(); } catch { /* 保存できない端末では画面の中だけ消える */ } toast('削除しました'); nav('#/'); };
+}
+
+/* ---------- 画面の切り替え ---------- */
+let here = '#/';
+async function nav(to) {
+  if (dirty && !await ask('保存していない変更があります。破棄して移動しますか？', '破棄する')) return;
+  dirty = false; here = to; const me = ++route, [, p, ym, kind] = to.split('/');
+  try {
+    if (p === 'm' && /^\d{4}-\d\d$/.test(ym)) await monthPage(ym);
+    else if (p === 'e' && KIND[kind]) await editPage(ym, kind);
+    else if (p === 'settings') await settingsPage();
+    else await listPage();
+    if (!kept && me === route) main.insertAdjacentHTML('afterbegin', '<div class="note err">このブラウザでは記録を保存できません。閉じると消えます。プライベートブラウズを切るか、別のブラウザで開いてください。</div>');
+  } catch (e) {
+    if (me !== route) return;
+    head('勤怠・給与まとめ', p ? '#/' : ''); main.innerHTML = `<div class="note err">${esc(e.message)}</div>`; return;
+  }
+  scrollTo(0, 0);
+}
+addEventListener('click', e => { const a = e.target.closest?.('a[href^="#/"]'); if (a) { e.preventDefault(); nav(a.getAttribute('href')); } });
+addEventListener('beforeunload', e => { if (dirty || unsaved()) e.preventDefault(); });
+/* 新しい版に切り替わっても、入力途中の内容を残す */
+const fieldsNow = () => $$('#form [data-k],#form [data-b]').map(i => i.value);
+async function boot(d) {
+  await nav(typeof d?.here === 'string' ? d.here : '#/');
+  const f = $$('#form [data-k],#form [data-b]');
+  if (Array.isArray(d?.vals) && d.vals.length && d.vals.length === f.length) { f.forEach((i, n) => { i.value = d.vals[n]; }); f[0].dispatchEvent(new Event('change', { bubbles: true })); }
+}
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({ here, vals: dirty ? fieldsNow() : [] }));
+if (hot?.ready) hot.ready(boot); else boot(hot?.data);
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
